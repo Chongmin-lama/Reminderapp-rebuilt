@@ -1,0 +1,209 @@
+import { router } from "expo-router";
+import { useCallback } from "react";
+import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { AppIcon } from "@/components/app-icon";
+import { ErrorState, LoadingState } from "@/components/data-states";
+import { LargeActionButton, SecondaryPageHeader } from "@/components/secondary-ui";
+import { fetchSecondaryHome } from "@/services/api/dashboard";
+import {
+  useAccessibility,
+  useScaledType,
+} from "@/services/accessibility/accessibility-context";
+import { useApiResource } from "@/hooks/use-api-resource";
+
+/**
+ * The care receiver's home screen — the first thing they see.
+ *
+ * Answers one question: what do I need to do next. Deliberately not a
+ * dashboard: the Investigation Report's usability finding is that dense
+ * analytics overwhelm this audience, so progress figures live on the separate
+ * Progress screen and this one carries a single obvious action.
+ */
+
+function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+function todayHeading() {
+  return new Date()
+    .toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })
+    .toUpperCase();
+}
+
+function localTime(value?: string) {
+  if (!value) return "";
+  return new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+export default function SecondaryHomeScreen() {
+  const { theme } = useAccessibility();
+  const type = useScaledType();
+
+  const loader = useCallback(async () => (await fetchSecondaryHome()).data, []);
+  const { data, isLoading, isRefreshing, error, reload, refresh } = useApiResource(loader);
+
+  const firstName = data?.fullName?.split(" ")[0] || "there";
+  const tasks = data?.tasks;
+  const checkIn = data?.checkIn;
+
+  return (
+    <SafeAreaView
+      className="flex-1"
+      style={{ backgroundColor: theme.colours.background }}
+      edges={["top", "left", "right"]}
+    >
+      <ScrollView
+        contentContainerStyle={{ padding: 20, paddingBottom: 32 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={refresh}
+            tintColor={theme.colours.accent}
+          />
+        }
+      >
+        <SecondaryPageHeader
+          eyebrow={todayHeading()}
+          title={`${greeting()}, ${firstName}`}
+          subtitle={
+            tasks
+              ? tasks.remaining === 0
+                ? "Everything is done for today. Well done."
+                : `You have ${tasks.remaining} thing${tasks.remaining === 1 ? "" : "s"} left to do.`
+              : undefined
+          }
+          actionIcon="notifications-outline"
+          onAction={() => router.push("/secondary/notifications" as never)}
+        />
+
+        {isLoading ? (
+          <LoadingState message="Loading your day…" size="large" />
+        ) : error && !data ? (
+          <ErrorState message={error} onRetry={reload} size="large" />
+        ) : !data ? null : (
+          <>
+            {/* The single most important thing on the screen: what is next. */}
+            {tasks?.nextUp ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Next task: ${tasks.nextUp.title}, due ${localTime(tasks.nextUp.dueAt)}`}
+                onPress={() => router.push(`/secondary/task/${tasks.nextUp?.id}` as never)}
+                className="mb-4 rounded-3xl p-6 active:opacity-85"
+                style={{ backgroundColor: theme.colours.accent }}
+              >
+                <Text
+                  className="font-bold uppercase tracking-[1.5px]"
+                  style={{ ...type(13), color: `${theme.colours.onAccent}CC` }}
+                >
+                  Next for you
+                </Text>
+                <Text
+                  className="mt-2 font-bold"
+                  style={{ ...type(26, 1.3), color: theme.colours.onAccent }}
+                >
+                  {tasks.nextUp.title}
+                </Text>
+                <Text className="mt-1" style={{ ...type(17), color: `${theme.colours.onAccent}E6` }}>
+                  By {localTime(tasks.nextUp.dueAt)}
+                </Text>
+
+                <View className="mt-4 flex-row items-center gap-2">
+                  <Text
+                    className="font-bold"
+                    style={{ ...type(17), color: theme.colours.onAccent }}
+                  >
+                    Open this task
+                  </Text>
+                  <AppIcon
+                    name="chevron-forward"
+                    size={Math.round(20 * theme.scale)}
+                    color={theme.colours.onAccent}
+                  />
+                </View>
+              </Pressable>
+            ) : (
+              <View
+                className="mb-4 items-center rounded-3xl p-8"
+                style={{ backgroundColor: theme.colours.success }}
+              >
+                <AppIcon
+                  name="checkmark-circle"
+                  size={Math.round(48 * theme.scale)}
+                  color={theme.colours.onAccent}
+                />
+                <Text
+                  className="mt-3 text-center font-bold"
+                  style={{ ...type(22), color: theme.colours.onAccent }}
+                >
+                  All your tasks are done
+                </Text>
+              </View>
+            )}
+
+            {/* Check-in: either the prompt or the confirmation, never both. */}
+            {checkIn?.done ? (
+              <View
+                className="mb-4 flex-row items-center gap-4 rounded-2xl p-5"
+                style={{
+                  backgroundColor: theme.colours.surface,
+                  borderColor: theme.colours.success,
+                  borderWidth: 2,
+                }}
+              >
+                <AppIcon
+                  name="checkmark-circle"
+                  size={Math.round(32 * theme.scale)}
+                  color={theme.colours.success}
+                />
+                <View className="flex-1">
+                  <Text className="font-bold" style={{ ...type(18), color: theme.colours.text }}>
+                    You checked in today
+                  </Text>
+                  <Text className="mt-0.5" style={{ ...type(15), color: theme.colours.mutedText }}>
+                    Thank you. You can change your answers if you want.
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <View className="mb-4">
+                <LargeActionButton
+                  label="Do my daily check-in"
+                  icon="heart"
+                  onPress={() => router.push("/secondary/check-in" as never)}
+                />
+              </View>
+            )}
+
+            {/* One quiet progress line. Not a dashboard. */}
+            <View
+              className="mb-4 flex-row items-center justify-between rounded-2xl p-5"
+              style={{
+                backgroundColor: theme.colours.surface,
+                borderColor: theme.colours.border,
+                borderWidth: 1,
+              }}
+            >
+              <Text style={{ ...type(17), color: theme.colours.text }}>Today so far</Text>
+              <Text className="font-bold" style={{ ...type(20), color: theme.colours.accent }}>
+                {tasks?.completed ?? 0} of {tasks?.total ?? 0} done
+              </Text>
+            </View>
+
+            <LargeActionButton
+              label="See all my tasks"
+              icon="checkmark-done"
+              variant="secondary"
+              onPress={() => router.push("/secondary/tasks" as never)}
+            />
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

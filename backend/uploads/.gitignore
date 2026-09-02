@@ -1,0 +1,4 @@
+# Uploaded files are user data and are never committed.
+# The directory itself is kept so a fresh clone can write to it immediately.
+*
+!.gitignore

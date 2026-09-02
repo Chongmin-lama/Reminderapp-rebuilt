@@ -1,0 +1,34 @@
+{
+  "name": "carecheck-backend",
+  "version": "1.0.0",
+  "description": "Backend for the Collaborative Daily Check-in and Reminder Platform",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/user.validator.test.js tests/user.guard.test.js tests/auth.validator.test.js tests/auth.guard.test.js tests/access-control.test.js tests/recurrence.test.js tests/notification-content.test.js tests/notification-delivery.test.js tests/check-in.validator.test.js tests/upload.security.test.js tests/dashboard.test.js tests/seed-data.test.js tests/report.test.js tests/device.validator.test.js tests/admin.test.js",
+    "test:integration": "node --test tests/user.integration.test.js tests/auth.integration.test.js",
+    "test:all": "npm run test && npm run test:integration",
+    "db:audit-users": "node database/audit-users.js",
+    "db:migrate": "node database/migrations/001-initial-schema.js --apply",
+    "db:check": "node database/migrations/001-initial-schema.js --check",
+    "jobs:run-once": "node scripts/run-monitoring-once.js",
+    "db:seed": "node database/seeds/002-demo-dataset.js",
+    "db:seed-minimal": "node database/seeds/001-connected-demo-users.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.6.2",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.6.0",
+    "multer": "^2.3.0",
+    "pdfkit": "^0.15.2"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "private": true
+}

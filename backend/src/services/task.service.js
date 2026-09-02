@@ -1,0 +1,504 @@
+const Task = require("../models/task.model");
+const TaskOccurrence = require("../models/task-occurrence.model");
+const CareRelationship = require("../models/care-relationship.model");
+const ApiError = require("../utils/api-error");
+const auditService = require("./audit.service");
+const accessControl = require("./access-control.service");
+const recurrence = require("./recurrence.service");
+
+/**
+ * Tasks and their dated occurrences.
+ *
+ * The Investigation Report's first research gap is that existing reminder apps
+ * "only alert with no proof", forcing caregivers to follow up manually. The
+ * rule enforced throughout this file is therefore:
+ *
+ *   Displaying a reminder NEVER changes state.
+ *   Only an explicit action by the assigned Secondary user writes a completion.
+ *
+ * Occurrences are materialised ahead of time in a bounded horizon so that
+ * "what is due today" is a simple indexed query rather than a recomputation,
+ * and so a completed occurrence survives a later edit to the parent task.
+ */
+
+const MATERIALISATION_HORIZON_DAYS = 60;
+
+function toTaskView(task) {
+  return {
+    id: String(task._id),
+    relationshipId: String(task.relationshipId),
+    assignedToUserId: String(task.assignedToUserId),
+    createdByUserId: String(task.createdByUserId),
+    title: task.title,
+    description: task.description,
+    category: task.category,
+    priority: task.priority,
+    schedule: task.schedule,
+    reminderPolicy: task.reminderPolicy,
+    requireCompletionImage: task.requireCompletionImage,
+    state: task.state,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+  };
+}
+
+/**
+ * Occurrence view. `canSeeDetail` controls whether a caregiver receives the
+ * completion note and proof image, honouring the per-relationship permission
+ * flags the Secondary user granted.
+ */
+function toOccurrenceView(
+  occurrence,
+  { canSeeNotes = true, canSeeImages = true } = {},
+) {
+  const completion = occurrence.completion || {};
+  const hasCompletion = Boolean(completion.outcome);
+
+  return {
+    id: String(occurrence._id),
+    taskId: String(occurrence.taskId),
+    localDate: occurrence.localDate,
+    scheduledStartAt: occurrence.scheduledStartAt,
+    dueAt: occurrence.dueAt,
+    state: occurrence.state,
+    title: occurrence.snapshot?.title,
+    category: occurrence.snapshot?.category,
+    priority: occurrence.snapshot?.priority,
+    snoozedUntil: occurrence.snoozedUntil,
+    snoozeCount: occurrence.snoozeCount,
+    missedAt: occurrence.missedAt,
+    completion: hasCompletion
+      ? {
+          outcome: completion.outcome,
+          completedAt: completion.completedAt,
+          timing: completion.timing,
+          completedByUserId: String(occurrence.assignedToUserId),
+          note: canSeeNotes ? completion.note : undefined,
+          imageAssetId:
+            canSeeImages && completion.imageAssetId
+              ? String(completion.imageAssetId)
+              : undefined,
+          noteWithheld: Boolean(completion.note) && !canSeeNotes,
+          imageWithheld: Boolean(completion.imageAssetId) && !canSeeImages,
+        }
+      : undefined,
+  };
+}
+
+/**
+ * Creates or refreshes occurrence rows for a task inside the horizon.
+ *
+ * Uses one bulk upsert keyed on (taskId, scheduledStartAt), which the unique
+ * index enforces, so repeated runs are idempotent and a completed occurrence is
+ * never overwritten.
+ */
+async function materialiseOccurrences(
+  task,
+  { fromLocalDate, toLocalDate } = {},
+) {
+  if (task.state !== "active") return 0;
+
+  const timezone = task.schedule.timezone;
+  const start = fromLocalDate || recurrence.currentLocalDate(timezone);
+  const end =
+    toLocalDate || recurrence.addLocalDays(start, MATERIALISATION_HORIZON_DAYS);
+
+  const planned = recurrence.buildOccurrences(task, {
+    fromLocalDate: start,
+    toLocalDate: end,
+  });
+
+  if (!planned.length) return 0;
+
+  const operations = planned.map((item) => ({
+    updateOne: {
+      filter: { taskId: task._id, scheduledStartAt: item.scheduledStartAt },
+      update: {
+        $setOnInsert: {
+          taskId: task._id,
+          relationshipId: task.relationshipId,
+          assignedToUserId: task.assignedToUserId,
+          scheduleRevision: item.scheduleRevision,
+          localDate: item.localDate,
+          scheduledStartAt: item.scheduledStartAt,
+          dueAt: item.dueAt,
+          snapshot: {
+            title: task.title,
+            category: task.category,
+            priority: task.priority,
+          },
+          state: "scheduled",
+          snoozeCount: 0,
+          remindersPaused: false,
+        },
+      },
+      upsert: true,
+    },
+  }));
+
+  const result = await TaskOccurrence.bulkWrite(operations, { ordered: false });
+  return result.upsertedCount || 0;
+}
+
+async function createTask(input, actor, context) {
+  const { relationship } = await accessControl.requireRelationshipWithSecondary(
+    input.assignedToUserId,
+    actor,
+    { permission: "manageTasks" },
+  );
+
+  const task = await Task.create({
+    relationshipId: relationship._id,
+    createdByUserId: actor.userId,
+    assignedToUserId: input.assignedToUserId,
+    title: input.title,
+    description: input.description,
+    category: input.category,
+    priority: input.priority,
+    schedule: input.schedule,
+    reminderPolicy: input.reminderPolicy,
+    requireCompletionImage: input.requireCompletionImage,
+    state: "active",
+  });
+
+  const created = await materialiseOccurrences(task);
+
+  await auditService.record({
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "task.create",
+    targetType: "task",
+    targetId: task._id,
+    result: "success",
+    requestId: context.requestId,
+    ip: context.ip,
+    metadata: { category: task.category, occurrencesCreated: created },
+  });
+
+  return { task: toTaskView(task), occurrencesCreated: created };
+}
+
+async function listTasks(filters, actor) {
+  const secondaryUserIds = await accessControl.listAccessibleSecondaryUserIds(
+    actor,
+    {
+      permission: actor.role === "primary" ? "viewTaskStatus" : undefined,
+    },
+  );
+
+  if (!secondaryUserIds.length) return { tasks: [], total: 0 };
+
+  const query = {
+    assignedToUserId: filters.assignedToUserId
+      ? {
+          $in: secondaryUserIds.filter(
+            (id) => String(id) === String(filters.assignedToUserId),
+          ),
+        }
+      : { $in: secondaryUserIds },
+    deletedAt: { $exists: false },
+  };
+
+  if (filters.state) query.state = filters.state;
+  if (filters.category) query.category = filters.category;
+
+  const [tasks, total] = await Promise.all([
+    Task.find(query)
+      .sort({ updatedAt: -1 })
+      .skip(filters.offset || 0)
+      .limit(filters.limit || 20),
+    Task.countDocuments(query),
+  ]);
+
+  return { tasks: tasks.map(toTaskView), total };
+}
+
+/**
+ * The day view both roles read: the Secondary user's "today" list and the
+ * caregiver's monitoring view are the same query with different permissions.
+ */
+async function listOccurrences(filters, actor) {
+  const secondaryUserIds = await accessControl.listAccessibleSecondaryUserIds(
+    actor,
+    {
+      permission: actor.role === "primary" ? "viewTaskStatus" : undefined,
+    },
+  );
+
+  if (!secondaryUserIds.length) return { occurrences: [], total: 0 };
+
+  const targetIds = filters.assignedToUserId
+    ? secondaryUserIds.filter(
+        (id) => String(id) === String(filters.assignedToUserId),
+      )
+    : secondaryUserIds;
+
+  if (!targetIds.length) accessControl.denyAsNotFound();
+
+  const query = { assignedToUserId: { $in: targetIds } };
+
+  if (filters.localDate) query.localDate = filters.localDate;
+  else if (filters.fromLocalDate || filters.toLocalDate) {
+    query.localDate = {};
+    if (filters.fromLocalDate) query.localDate.$gte = filters.fromLocalDate;
+    if (filters.toLocalDate) query.localDate.$lte = filters.toLocalDate;
+  }
+
+  if (filters.state) query.state = filters.state;
+
+  // Permission flags are per-relationship, so resolve them once per care link.
+  const relationships = await CareRelationship.find({
+    _id: { $in: await distinctRelationshipIds(query) },
+  }).select("permissions");
+  const permissionsById = new Map(
+    relationships.map((item) => [String(item._id), item.permissions || {}]),
+  );
+
+  const [occurrences, total] = await Promise.all([
+    TaskOccurrence.find(query)
+      .sort({ scheduledStartAt: 1 })
+      .skip(filters.offset || 0)
+      .limit(filters.limit || 100),
+    TaskOccurrence.countDocuments(query),
+  ]);
+
+  const isOwner = actor.role === "secondary";
+
+  return {
+    occurrences: occurrences.map((occurrence) => {
+      const permissions =
+        permissionsById.get(String(occurrence.relationshipId)) || {};
+      return toOccurrenceView(occurrence, {
+        canSeeNotes: isOwner || permissions.viewCompletionNotes !== false,
+        canSeeImages: isOwner || permissions.viewCompletionImages !== false,
+      });
+    }),
+    total,
+  };
+}
+
+async function distinctRelationshipIds(query) {
+  return TaskOccurrence.distinct("relationshipId", query);
+}
+
+/**
+ * Records a real completion.
+ *
+ * Guarded by a conditional update so two taps, or a replayed offline mutation,
+ * cannot produce two completion records. `timing` is derived server-side from
+ * the stored dueAt rather than trusting the client clock.
+ */
+async function completeOccurrence(occurrenceId, input, actor, context) {
+  const occurrence = await TaskOccurrence.findById(occurrenceId);
+  if (!occurrence) accessControl.denyAsNotFound();
+
+  // Only the person the task was assigned to may complete it.
+  if (String(occurrence.assignedToUserId) !== String(actor.userId)) {
+    accessControl.denyAsNotFound();
+  }
+
+  if (occurrence.state === "cancelled") {
+    throw new ApiError(
+      409,
+      "OCCURRENCE_CANCELLED",
+      "This task is no longer active.",
+    );
+  }
+
+  // Idempotent replay: the same client mutation returns the original result.
+  if (
+    input.clientMutationId &&
+    occurrence.completion?.clientMutationId === input.clientMutationId
+  ) {
+    return { occurrence: toOccurrenceView(occurrence), replayed: true };
+  }
+
+  if (occurrence.completion?.outcome) {
+    throw new ApiError(
+      409,
+      "ALREADY_COMPLETED",
+      "This task was already recorded. Refresh to see the latest status.",
+    );
+  }
+
+  const task = await Task.findById(occurrence.taskId).select(
+    "requireCompletionImage",
+  );
+  if (
+    task?.requireCompletionImage &&
+    input.outcome === "completed" &&
+    !input.imageAssetId
+  ) {
+    throw new ApiError(
+      400,
+      "COMPLETION_IMAGE_REQUIRED",
+      "This task needs a photo before it can be marked done.",
+      { imageAssetId: "Add a photo to finish this task." },
+    );
+  }
+
+  const now = new Date();
+  const timing =
+    now.getTime() <= occurrence.dueAt.getTime() ? "on_time" : "late";
+
+  const updated = await TaskOccurrence.findOneAndUpdate(
+    { _id: occurrence._id, "completion.outcome": { $exists: false } },
+    {
+      $set: {
+        state: input.outcome === "completed" ? "completed" : "unable",
+        snoozedUntil: undefined,
+        completion: {
+          outcome: input.outcome,
+          completedAt: now,
+          clientRecordedAt: input.clientRecordedAt,
+          serverReceivedAt: now,
+          timing,
+          note: input.note,
+          imageAssetId: input.imageAssetId,
+          clientMutationId: input.clientMutationId,
+          sourceDeviceId: input.sourceDeviceId,
+        },
+      },
+    },
+    { new: true },
+  );
+
+  if (!updated) {
+    throw new ApiError(
+      409,
+      "ALREADY_COMPLETED",
+      "This task was already recorded. Refresh to see the latest status.",
+    );
+  }
+
+  await auditService.record({
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "task_occurrence.complete",
+    targetType: "task_occurrence",
+    targetId: updated._id,
+    result: "success",
+    requestId: context.requestId,
+    ip: context.ip,
+    metadata: { outcome: input.outcome, timing },
+  });
+
+  return { occurrence: toOccurrenceView(updated), replayed: false };
+}
+
+/**
+ * Snoozing pushes the reminder, never the accountability: state stays
+ * "scheduled" and dueAt is untouched, so a snoozed task can still become
+ * missed and still raises a caregiver alert.
+ */
+async function snoozeOccurrence(occurrenceId, minutes, actor, context) {
+  const occurrence = await TaskOccurrence.findById(occurrenceId);
+  if (!occurrence) accessControl.denyAsNotFound();
+  if (String(occurrence.assignedToUserId) !== String(actor.userId)) {
+    accessControl.denyAsNotFound();
+  }
+
+  if (occurrence.completion?.outcome) {
+    throw new ApiError(
+      409,
+      "ALREADY_COMPLETED",
+      "This task was already recorded.",
+    );
+  }
+
+  const task = await Task.findById(occurrence.taskId).select("reminderPolicy");
+  const snoozePolicy = task?.reminderPolicy?.snooze || {};
+
+  if (snoozePolicy.enabled === false) {
+    throw new ApiError(
+      409,
+      "SNOOZE_NOT_ALLOWED",
+      "This task cannot be snoozed.",
+    );
+  }
+
+  const maxCount = snoozePolicy.maxCount ?? 3;
+  if (occurrence.snoozeCount >= maxCount) {
+    throw new ApiError(
+      409,
+      "SNOOZE_LIMIT_REACHED",
+      "You have snoozed this task the maximum number of times.",
+    );
+  }
+
+  occurrence.snoozedUntil = new Date(Date.now() + minutes * 60 * 1000);
+  occurrence.snoozeCount += 1;
+  await occurrence.save();
+
+  await auditService.record({
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "task_occurrence.snooze",
+    targetType: "task_occurrence",
+    targetId: occurrence._id,
+    result: "success",
+    requestId: context.requestId,
+    ip: context.ip,
+    metadata: { minutes, snoozeCount: occurrence.snoozeCount },
+  });
+
+  return { occurrence: toOccurrenceView(occurrence) };
+}
+
+async function updateTaskState(taskId, state, actor, context) {
+  const task = await Task.findById(taskId);
+  if (!task) accessControl.denyAsNotFound();
+
+  await accessControl.requireRelationshipWithSecondary(
+    task.assignedToUserId,
+    actor,
+    {
+      permission: "manageTasks",
+    },
+  );
+
+  task.state = state;
+  if (state === "archived") task.archivedAt = new Date();
+  await task.save();
+
+  if (state === "paused" || state === "archived") {
+    // Future scheduled occurrences stop; past and completed ones are kept so
+    // history and reports stay accurate.
+    await TaskOccurrence.updateMany(
+      {
+        taskId: task._id,
+        state: "scheduled",
+        scheduledStartAt: { $gt: new Date() },
+      },
+      { $set: { state: "cancelled" } },
+    );
+  } else if (state === "active") {
+    await materialiseOccurrences(task);
+  }
+
+  await auditService.record({
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: `task.${state}`,
+    targetType: "task",
+    targetId: task._id,
+    result: "success",
+    requestId: context.requestId,
+    ip: context.ip,
+  });
+
+  return { task: toTaskView(task) };
+}
+
+module.exports = {
+  createTask,
+  listTasks,
+  listOccurrences,
+  completeOccurrence,
+  snoozeOccurrence,
+  updateTaskState,
+  materialiseOccurrences,
+  toTaskView,
+  toOccurrenceView,
+  MATERIALISATION_HORIZON_DAYS,
+};

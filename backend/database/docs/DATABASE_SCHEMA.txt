@@ -1,0 +1,1127 @@
+COLLABORATIVE DAILY CHECK-IN AND REMINDER PLATFORM
+MONGODB / MONGOOSE DATABASE SCHEMA
+==================================================
+
+Document status: Proposed schema version 1
+Database: MongoDB
+ODM: Mongoose with TypeScript
+
+
+1. CAN MONGODB HAVE AN ERD?
+==========================
+
+Yes. An Entity Relationship Diagram is not limited to SQL databases.
+
+For MongoDB, the diagram represents:
+
+- Collections instead of SQL tables.
+- Documents instead of SQL rows.
+- Embedded subdocuments for small, bounded data owned by one document.
+- ObjectId references for independently queried or unbounded data.
+- One-to-one, one-to-many, and many-to-many relationships.
+
+This project uses both embedded data and referenced collections, so an ERD-style
+document model is useful.
+
+
+2. AUTHENTICATION DECISION
+==========================
+
+The schema follows the current frontend flow:
+
+- Primary User login: phone number + password.
+- Primary User registration: name + phone + email + password.
+- Secondary User login: globally unique username + password.
+- The Primary User creates and resets the Secondary User credentials.
+- Admin login: email + password.
+
+The older Secondary flow using profile code + OTP + PIN is not part of this
+schema. OTP records remain available only for phone/email verification,
+password recovery, and optional Admin two-factor authentication.
+
+Passwords are never stored or returned as plaintext. Only password hashes are
+stored. A temporary Secondary password may be displayed once immediately after
+creation or reset, but it cannot be fetched again later.
+
+The demo credentials 1 / 1 are development seed data only. They are not schema
+defaults and must not be used in production.
+
+
+3. HIGH-LEVEL MONGODB ERD
+=========================
+
+  +------------------+       +-------------------------+       +------------------+
+  | USERS            | 1   N | CARE_RELATIONSHIPS      | N   1 | USERS            |
+  | role = primary   |-------| primaryUserId           |-------| role = secondary |
+  +------------------+       | secondaryUserId         |       +------------------+
+          |                  +-------------------------+               |
+          | 1                                                          | 1
+          |                                                            |
+          | N                                                          | N
+  +------------------+       +-------------------------+       +-------------------+
+  | TASKS            | 1   N | TASK_OCCURRENCES        |       | CHECK_IN_SCHEDULES|
+  | task definition  |-------| one scheduled instance  |       | repeating routine |
+  +------------------+       +-------------------------+       +-------------------+
+                                     |                                 |
+                                     | 0..1 embedded completion        | 1
+                                     |                                 | N
+                               +----------------+              +------------------+
+                               | COMPLETION     |              | CHECK_INS        |
+                               | embedded       |              | daily instances  |
+                               +----------------+              +------------------+
+
+  USERS 1 -------- N DEVICES 1 -------- N AUTH_SESSIONS
+  USERS 1 -------- N NOTIFICATIONS
+  USERS 1 -------- N SUPPORT_TICKETS
+  USERS 1 -------- N AUDIT_LOGS
+  USERS 1 -------- N REPORT_EXPORTS
+
+  MEDIA_ASSETS are referenced by USERS, TASKS, TASK_OCCURRENCES, and
+  REPORT_EXPORTS. Binary files are stored in the local upload directory during
+  the MVP and in S3 later. MongoDB stores only private storage metadata.
+
+
+4. COLLECTION SUMMARY
+=====================
+
+1.  users
+2.  careRelationships
+3.  tasks
+4.  taskOccurrences
+5.  checkInSchedules
+6.  checkIns
+7.  devices
+8.  authSessions
+9.  notifications
+10. mediaAssets
+11. otpRecords
+12. reportExports
+13. supportTickets
+14. auditLogs
+15. systemSettings
+
+
+5. SHARED MONGOOSE RULES
+========================
+
+All main schemas should use:
+
+{
+  timestamps: true,
+  strict: "throw",
+  optimisticConcurrency: true
+}
+
+Additional rules:
+
+- Use the normal MongoDB ObjectId for top-level documents.
+- Use { _id: false } for small embedded subdocuments that do not need identity.
+- Store real instants as UTC Date values.
+- Store the user's IANA timezone, for example "Asia/Kathmandu".
+- Store local calendar dates as canonical YYYY-MM-DD strings when needed.
+- Store local clock values as minutes since midnight, from 0 to 1439.
+- Use lower_snake_case enum values in the database.
+- Normalize usernames and emails to lowercase before saving.
+- Normalize Primary phone numbers to E.164 format before saving.
+- Set auth.passwordHash to select: false.
+- Never put passwords, OTP values, tokens, private reflections, or completion
+  notes in logs.
+- Use partial unique indexes for optional login identifiers.
+- Turn Mongoose autoIndex off in production and create indexes during deployment.
+
+
+6. USERS COLLECTION
+===================
+
+Purpose:
+
+Stores Admin, Primary, and Secondary accounts in one authentication collection.
+The role is assigned by the backend and must never be trusted from a login form.
+
+Document structure:
+
+users {
+  _id: ObjectId,
+
+  role: "admin" | "primary" | "secondary",
+
+  status:
+    "active" |
+    "login_disabled" |
+    "suspended" |
+    "deletion_requested" |
+    "deleted",
+
+  profile: {
+    fullName: String,                    // required, 2 to 100 characters
+    phoneE164: String?,                  // Primary login/contact
+    emailNormalized: String?,            // required for Primary/Admin; absent for Secondary
+    usernameNormalized: String?,         // Secondary login
+    dateOfBirth: Date?,                  // optional Secondary profile field
+    timezone: String,                    // required IANA timezone
+    avatarAssetId: ObjectId?             // -> mediaAssets._id
+  },
+
+  auth: {
+    passwordHash: String,                // required, select:false
+    mustChangePassword: Boolean,
+    temporaryPasswordIssuedAt: Date?,
+    credentialVersion: Number,           // increment after password reset
+    passwordChangedAt: Date,
+    failedLoginAttempts: Number,
+    lockedUntil: Date?,
+    lastLoginAt: Date?
+  },
+
+  createdByUserId: ObjectId?,            // system owner or creating Primary
+
+  notificationPreferences: {
+    missedImportantTasks: Boolean,
+    incompleteTasks: Boolean,
+    missedCheckIns: Boolean,
+    patternAlerts: Boolean,
+
+    channel: "push" | "email" | "both",
+
+    quietHours: {
+      enabled: Boolean,
+      startMinute: Number,
+      endMinute: Number
+    },
+
+    dailySummary: {
+      enabled: Boolean,
+      timeMinute: Number
+    },
+
+    newLoginAlerts: Boolean,
+    hidePrivateNotificationPreviews: Boolean
+  },
+
+  deletionRequestedAt: Date?,
+  deletedAt: Date?,
+  purgeAt: Date?,
+  retentionPolicyVersion: String?,
+
+  createdAt: Date,
+  updatedAt: Date
+}
+
+Required indexes:
+
+- { "profile.phoneE164": 1 }
+  Unique partial index where phoneE164 exists.
+
+- { "profile.emailNormalized": 1 }
+  Unique partial index where emailNormalized exists.
+
+- { "profile.usernameNormalized": 1 }
+  Globally unique partial index where usernameNormalized exists.
+
+- { role: 1, status: 1, createdAt: -1 }
+  Used by Admin user management.
+
+- { createdByUserId: 1, role: 1, status: 1 }
+  Used to find Secondary accounts created by a Primary User.
+
+Role validation:
+
+- Primary requires phoneE164, emailNormalized, and passwordHash.
+- Secondary requires usernameNormalized and passwordHash.
+- Admin requires emailNormalized and passwordHash.
+- A Secondary username is globally unique because the login screen asks only
+  for username and password.
+
+
+7. CARE RELATIONSHIPS COLLECTION
+================================
+
+Purpose:
+
+Represents the connection and authorization boundary between a Primary User
+and a Secondary User. A family relationship such as "Father" belongs here,
+because it describes one user relative to another user.
+
+careRelationships {
+  _id: ObjectId,
+
+  primaryUserId: ObjectId,               // -> users._id, role primary
+  secondaryUserId: ObjectId,             // -> users._id, role secondary
+
+  careRole: "owner" | "supporter",
+  relationshipLabel: String,             // 1 to 50 characters
+
+  status:
+    "pending_consent" |
+    "active" |
+    "paused" |
+    "revoked",
+
+  consent: {
+    assertedByPrimaryAt: Date?,
+    confirmedBySecondaryAt: Date?,
+    policyVersion: String,
+    revokedAt: Date?
+  },
+
+  permissions: {
+    manageCredentials: Boolean,
+    manageTasks: Boolean,
+    viewTaskStatus: Boolean,
+    viewCompletionNotes: Boolean,
+    viewCompletionImages: Boolean,
+    viewCheckInSummary: Boolean,
+    receiveMissedTaskAlerts: Boolean,
+    receiveMissedCheckInAlerts: Boolean,
+    sendSupportMessages: Boolean,
+    allowAdditionalCaregivers: Boolean
+  },
+
+  taskDefaults: {
+    reminderPolicy: ReminderPolicySubdocument
+  }?,
+
+  pausedAt: Date?,
+  pausedByUserId: ObjectId?,
+  revokedAt: Date?,
+
+  createdAt: Date,
+  updatedAt: Date
+}
+
+Required indexes:
+
+- { primaryUserId: 1, secondaryUserId: 1 } unique
+- { primaryUserId: 1, status: 1, updatedAt: -1 }
+- { secondaryUserId: 1, status: 1 }
+
+Authorization rule:
+
+Having an ObjectId reference does not grant access. Every Primary request for
+Secondary information must verify an active care relationship and the required
+permission.
+
+
+8. TASKS COLLECTION
+===================
+
+Purpose:
+
+Stores reusable task definitions. A recurring task is one definition with many
+taskOccurrences. Completion state does not belong directly on this collection.
+
+tasks {
+  _id: ObjectId,
+
+  relationshipId: ObjectId,              // -> careRelationships._id
+  createdByUserId: ObjectId,              // -> users._id, Primary
+  assignedToUserId: ObjectId,             // -> users._id, Secondary
+
+  title: String,                          // required, max 120
+  description: String?,                   // max 1000
+
+  category:
+    "medication" |
+    "meal" |
+    "exercise" |
+    "appointment" |
+    "household" |
+    "personal_care" |
+    "general",
+
+  priority: "normal" | "high",
+
+  schedule: {
+    timezone: String,
+    startLocalDate: String,               // YYYY-MM-DD
+    startMinute: Number,                  // 0 to 1439
+    dueOffsetMinutes: Number,             // can cross midnight
+    revision: Number,
+
+    recurrence: {
+      frequency: "none" | "daily" | "weekly" | "monthly",
+      interval: Number,                   // minimum 1
+      weekdays: Number[]?,                // 1 to 7
+      monthDays: Number[]?,               // 1 to 31
+      untilLocalDate: String?,
+      occurrenceCount: Number?,
+      monthOverflowPolicy?: "skip" | "last_day"
+    }
+  },
+
+  reminderPolicy: {
+    enabled: Boolean,
+
+    rules: [{
+      ruleId: String,
+      relativeTo: "start" | "due",
+      offsetMinutes: Number               // negative before, zero at, positive after
+    }],
+
+    presentation: {
+      soundKey: String?,
+      vibrate: Boolean,
+      voiceAssetId: ObjectId?             // -> mediaAssets._id
+    },
+
+    snooze: {
+      enabled: Boolean,
+      allowedMinutes: Number[],
+      maxCount: Number
+    },
+
+    missedAlert: {
+      enabled: Boolean,
+      delayMinutes: Number
+    }
+  },
+
+  requireCompletionImage: Boolean,
+  attachmentAssetIds: ObjectId[],         // -> mediaAssets._id
+
+  revision: Number,
+  state: "active" | "paused" | "archived",
+  archivedAt: Date?,
+  deletedAt: Date?,
+
+  createdAt: Date,
+  updatedAt: Date
+}
+
+Required indexes:
+
+- { assignedToUserId: 1, state: 1, updatedAt: -1 }
+- { createdByUserId: 1, assignedToUserId: 1, updatedAt: -1 }
+- { relationshipId: 1, state: 1 }
+- Text index on title and description if MongoDB text search is used.
+
+Recurrence rule:
+
+A background job generates taskOccurrences over a rolling future window. When
+a schedule changes, only future occurrences are regenerated. Historical
+occurrences are never rewritten.
+
+
+9. TASK OCCURRENCES COLLECTION
+==============================
+
+Purpose:
+
+Stores one actual scheduled instance of a task. This collection powers today's
+tasks, pending tasks, missed tasks, completion history, reports, and reminders.
+
+taskOccurrences {
+  _id: ObjectId,
+
+  taskId: ObjectId,                       // -> tasks._id
+  relationshipId: ObjectId,               // -> careRelationships._id
+  assignedToUserId: ObjectId,             // -> users._id, Secondary
+
+  scheduleRevision: Number,
+  localDate: String,                      // YYYY-MM-DD in task timezone
+  scheduledStartAt: Date,                 // UTC
+  dueAt: Date,                            // UTC
+
+  snapshot: {
+    title: String,
+    category: String,
+    priority: "normal" | "high"
+  },
+
+  state:
+    "scheduled" |
+    "completed" |
+    "unable" |
+    "missed" |
+    "cancelled",
+
+  remindersPaused: Boolean,
+  snoozedUntil: Date?,
+  snoozeCount: Number,
+  missedAt: Date?,
+
+  completion: {
+    outcome: "completed" | "unable",
+    completedAt: Date,
+    clientRecordedAt: Date?,
+    serverReceivedAt: Date,
+    timing: "on_time" | "late",
+
+    note: String?,                        // max 200
+    imageAssetId: ObjectId?,              // -> mediaAssets._id
+    sharedWithRelationshipIds: ObjectId[],
+
+    clientMutationId: String,
+    sourceDeviceId: ObjectId?             // -> devices._id
+  }?,
+
+  createdAt: Date,
+  updatedAt: Date
+}
+
+Required indexes:
+
+- { taskId: 1, scheduledStartAt: 1 } unique
+- { assignedToUserId: 1, state: 1, scheduledStartAt: 1 }
+- { relationshipId: 1, scheduledStartAt: -1 }
+- { state: 1, dueAt: 1 } partial where state is scheduled
+- { "completion.clientMutationId": 1 } unique partial
+
+Derived presentation labels:
+
+- Upcoming: now is earlier than scheduledStartAt.
+- Now: now is at or after scheduledStartAt and before dueAt.
+- Overdue: now is after dueAt and the occurrence is still scheduled.
+- On time or late: calculated by the server from completedAt and dueAt.
+
+Do not store Now, Upcoming, or Overdue as permanent database states.
+
+
+10. CHECK-IN SCHEDULES COLLECTION
+=================================
+
+Purpose:
+
+Stores the Secondary User's repeating daily check-in routine. It is separate
+from users so scheduler jobs can query active schedules efficiently and retain
+schedule revisions.
+
+checkInSchedules {
+  _id: ObjectId,
+
+  secondaryUserId: ObjectId,              // -> users._id
+  managedByRelationshipId: ObjectId,      // -> careRelationships._id
+
+  enabled: Boolean,
+  timezone: String,
+  timeMinute: Number,                     // 0 to 1439
+  weekdays: Number[],                     // 1 to 7
+
+  reminderLeadMinutes: Number,
+  missedAfterMinutes: Number,
+  missedAlertEnabled: Boolean,
+
+  revision: Number,
+  effectiveFrom: Date,
+  disabledAt: Date?,
+
+  createdAt: Date,
+  updatedAt: Date
+}
+
+Required indexes:
+
+- { secondaryUserId: 1, enabled: 1 }
+- { enabled: 1, timeMinute: 1 }
+- Only one active schedule should exist per Secondary User.
+
+
+11. CHECK-INS COLLECTION
+========================
+
+Purpose:
+
+Stores expected daily check-in instances and submitted answers. Creating a
+scheduled document allows the system to record a missed check-in even when the
+Secondary User submits nothing.
+
+checkIns {
+  _id: ObjectId,
+
+  secondaryUserId: ObjectId,              // -> users._id
+  scheduleId: ObjectId,                   // -> checkInSchedules._id
+  scheduleRevision: Number,
+
+  localDate: String,                      // YYYY-MM-DD
+  timezone: String,
+  scheduledFor: Date,
+  dueAt: Date,
+
+  state: "scheduled" | "submitted" | "missed" | "cancelled",
+
+  answers: {
+    mood: "very_good" | "good" | "okay" | "low" | "very_low",
+    energy: "high" | "normal" | "low",
+    sleep: "good" | "average" | "poor",
+    stress: "not_stressed" | "slightly_stressed" | "very_stressed",
+    activities: "completed" | "partially_completed" | "not_completed"
+  }?,
+
+  reflection: {
+    text: String,                         // max 240
+    visibility: "private" | "shared",
+    sharedWithRelationshipIds: ObjectId[]
+  }?,
+
+  submittedAt: Date?,
+  clientRecordedAt: Date?,
+  serverReceivedAt: Date?,
+  clientMutationId: String?,
+  sourceDeviceId: ObjectId?,              // -> devices._id
+
+  createdAt: Date,
+  updatedAt: Date
+}
+
+Required indexes:
+
+- { secondaryUserId: 1, localDate: 1 } unique
+- { secondaryUserId: 1, submittedAt: -1 }
+- { state: 1, dueAt: 1 } partial where state is scheduled
+- { secondaryUserId: 1, clientMutationId: 1 } unique partial
+
+Privacy rules:
+
+- A private reflection is returned only to its Secondary User.
+- Sharing a later reflection does not expose earlier private reflections.
+- Revoking a care relationship blocks access to previously shared data.
+- Admin normally receives only operational metadata, not reflection text.
+- Private check-in content must never appear in notification previews, audit
+  logs, or exported reports.
+
+
+12. DEVICES COLLECTION
+======================
+
+Purpose:
+
+Stores app installations, trusted-device state, Expo push tokens, and settings
+that are naturally specific to one phone.
+
+devices {
+  _id: ObjectId,
+
+  userId: ObjectId,                       // -> users._id
+  installationId: String,                 // client-generated UUID
+  platform: "android" | "ios",
+  deviceName: String?,
+  appVersion: String?,
+  expoPushToken: String?,
+
+  status: "active" | "revoked",
+  trustedAt: Date?,
+  revokedAt: Date?,
+  revokedByUserId: ObjectId?,
+  lastSeenAt: Date,
+  lastSyncedAt: Date?,
+
+  accessibility: {
+    largeText: Boolean,
+    highContrast: Boolean,
+    reminderVibration: Boolean,
+    voiceReminders: Boolean,
+    reminderVolume: "muted" | "low" | "medium" | "loud"
+  },
+
+  security: {
+    appLockEnabled: Boolean
+  },
+
+  createdAt: Date,
+  updatedAt: Date
+}
+
+Required indexes:
+
+- { installationId: 1 } unique
+- { expoPushToken: 1 } unique partial
+- { userId: 1, status: 1, lastSeenAt: -1 }
+
+The actual app-lock PIN or biometric key remains in secure device storage and
+is never stored in MongoDB.
+
+
+13. AUTH SESSIONS COLLECTION
+============================
+
+Purpose:
+
+Stores refresh-token sessions separately from devices so logout, password
+reset, token rotation, and device removal can revoke access safely.
+
+authSessions {
+  _id: ObjectId,
+
+  userId: ObjectId,                       // -> users._id
+  deviceId: ObjectId,                     // -> devices._id
+
+  refreshTokenHash: String,
+  tokenFamilyId: String,
+  credentialVersion: Number,
+
+  issuedAt: Date,
+  lastUsedAt: Date?,
+  expiresAt: Date,
+
+  revokedAt: Date?,
+  revokeReason?:
+    "logout" |
+    "device_removed" |
+    "password_reset" |
+    "security",
+
+  replacedBySessionId: ObjectId?,
+
+  createdAt: Date,
+  updatedAt: Date
+}
+
+Required indexes:
+
+- { refreshTokenHash: 1 } unique
+- { userId: 1, deviceId: 1, revokedAt: 1 }
+- { expiresAt: 1 } TTL index
+
+Raw access tokens and refresh tokens are never stored.
+
+
+14. NOTIFICATIONS COLLECTION
+============================
+
+Purpose:
+
+Stores the in-app inbox, task reminders, missed alerts, security alerts,
+supportive caregiver messages, and delivery status.
+
+notifications {
+  _id: ObjectId,
+
+  recipientUserId: ObjectId,              // -> users._id
+  actorUserId: ObjectId?,                 // sender or system actor
+  relationshipId: ObjectId?,
+
+  kind:
+    "task_reminder" |
+    "task_due" |
+    "task_completed" |
+    "missed_task" |
+    "check_in_reminder" |
+    "missed_check_in" |
+    "support_message" |
+    "daily_summary" |
+    "routine_pattern" |
+    "new_login" |
+    "system",
+
+  title: String,
+  safePreview: String,                    // never private content
+
+  relatedEntity?: {
+    type:
+      "task" |
+      "task_occurrence" |
+      "check_in" |
+      "device" |
+      "relationship",
+    id: ObjectId?
+  },
+
+  scheduledFor: Date?,
+  readAt: Date?,
+  openedAt: Date?,
+
+  deliveries: [{
+    channel: "in_app" | "push" | "email",
+    status: "queued" | "sent" | "delivered" | "failed" | "cancelled",
+    attemptCount: Number,
+    providerMessageId: String?,
+    failureCode: String?,
+    lastAttemptAt: Date?
+  }],
+
+  dedupeKey: String,
+  expiresAt: Date?,
+
+  createdAt: Date,
+  updatedAt: Date
+}
+
+Required indexes:
+
+- { recipientUserId: 1, createdAt: -1 }
+- { recipientUserId: 1, readAt: 1, createdAt: -1 }
+- { "deliveries.status": 1, scheduledFor: 1 }
+- { recipientUserId: 1, dedupeKey: 1 } unique
+- { expiresAt: 1 } optional TTL index
+
+A support message such as "Proud of you" is a notification with actorUserId
+and kind support_message. A separate chat collection is unnecessary for the
+current one-way encouragement feature.
+
+
+15. MEDIA ASSETS COLLECTION
+===========================
+
+Purpose:
+
+Stores metadata for files while the actual binary files remain in local storage
+during development and S3 later.
+
+mediaAssets {
+  _id: ObjectId,
+
+  ownerUserId: ObjectId,                  // -> users._id
+  relationshipId: ObjectId?,
+
+  purpose:
+    "profile_image" |
+    "task_attachment" |
+    "completion_proof" |
+    "voice_reminder" |
+    "report_export",
+
+  provider: "local" | "s3",
+  storageKey: String,
+  mimeType: String,
+  sizeBytes: Number,
+  durationSeconds: Number?,
+  sha256: String?,
+
+  status: "pending" | "ready" | "deleted",
+  createdAt: Date,
+  updatedAt: Date,
+  deletedAt: Date?
+}
+
+Required indexes:
+
+- { storageKey: 1 } unique
+- { ownerUserId: 1, createdAt: -1 }
+- { relationshipId: 1, purpose: 1, createdAt: -1 }
+
+Do not store image/audio binary data in normal MongoDB documents. Do not use
+permanent unrestricted public URLs for private files. The API should authorize
+access and return a temporary or protected URL.
+
+
+16. OTP RECORDS COLLECTION
+==========================
+
+Purpose:
+
+Stores short-lived verification challenges. It is not used for the current
+Secondary username/password login.
+
+otpRecords {
+  _id: ObjectId,
+
+  userId: ObjectId?,
+  purpose:
+    "primary_phone_verification" |
+    "password_reset" |
+    "admin_two_factor",
+
+  targetNormalized: String,
+  otpHash: String,
+  attemptCount: Number,
+  maxAttempts: Number,
+
+  requestedAt: Date,
+  expiresAt: Date,
+  verifiedAt: Date?,
+  consumedAt: Date?
+}
+
+Required indexes:
+
+- { expiresAt: 1 } TTL index
+- { userId: 1, purpose: 1, requestedAt: -1 }
+
+Never store or log the raw OTP value.
+
+
+17. REPORT EXPORTS COLLECTION
+=============================
+
+Purpose:
+
+Stores only PDF/CSV export jobs and generated file references. Report numbers
+and charts are calculated from tasks, occurrences, and check-ins.
+
+reportExports {
+  _id: ObjectId,
+
+  requestedByUserId: ObjectId,            // -> users._id, Primary/Admin
+  relationshipId: ObjectId?,
+  secondaryUserId: ObjectId?,
+
+  reportType: "daily" | "weekly" | "monthly" | "custom",
+  format: "pdf" | "csv",
+  rangeStart: Date,
+  rangeEnd: Date,
+  timezone: String,
+
+  status: "queued" | "processing" | "ready" | "failed",
+  assetId: ObjectId?,                     // -> mediaAssets._id
+  failureCode: String?,
+
+  completedAt: Date?,
+  expiresAt: Date,
+  createdAt: Date,
+  updatedAt: Date
+}
+
+Required indexes:
+
+- { requestedByUserId: 1, createdAt: -1 }
+- { status: 1, createdAt: 1 }
+- { expiresAt: 1 } TTL index
+
+Deleting an expired MongoDB record does not delete its local/S3 file. A cleanup
+job must remove the physical file and its mediaAssets record.
+
+
+18. SUPPORT TICKETS COLLECTION
+==============================
+
+Purpose:
+
+Stores help requests and the Admin reports/issues workflow.
+
+supportTickets {
+  _id: ObjectId,
+
+  reference: String,                      // example SUP-1024
+  requesterUserId: ObjectId,
+  reportedUserId: ObjectId?,
+  relationshipId: ObjectId?,
+
+  category:
+    "account" |
+    "login_problem" |
+    "task_problem" |
+    "notification_problem" |
+    "privacy_complaint" |
+    "unknown_connection" |
+    "misuse" |
+    "technical" |
+    "other",
+
+  message: String,                        // max 1000
+  status: "open" | "in_progress" | "resolved" | "closed",
+
+  assignedAdminId: ObjectId?,
+  resolution: String?,
+  resolvedAt: Date?,
+  closedAt: Date?,
+
+  createdAt: Date,
+  updatedAt: Date
+}
+
+Required indexes:
+
+- { reference: 1 } unique
+- { requesterUserId: 1, createdAt: -1 }
+- { status: 1, createdAt: 1 }
+- { assignedAdminId: 1, status: 1 }
+
+
+19. AUDIT LOGS COLLECTION
+=========================
+
+Purpose:
+
+Append-only security and administrative history. It is not a general user
+activity feed.
+
+auditLogs {
+  _id: ObjectId,
+
+  actorUserId: ObjectId?,
+  actorRole: "admin" | "primary" | "secondary" | "system",
+  sessionId: ObjectId?,
+  deviceId: ObjectId?,
+
+  action: String,
+  targetType: String,
+  targetId: ObjectId?,
+  relationshipId: ObjectId?,
+
+  result: "success" | "denied" | "failure",
+  requestId: String,
+  correlationId: String?,
+  ipHash: String?,
+
+  metadata: Map<String, String>,           // safe scalar values only
+
+  occurredAt: Date,
+  expiresAt: Date?
+}
+
+Required indexes:
+
+- { actorUserId: 1, occurredAt: -1 }
+- { targetType: 1, targetId: 1, occurredAt: -1 }
+- { relationshipId: 1, occurredAt: -1 }
+- { expiresAt: 1 } optional TTL index based on retention policy
+
+Audit these events:
+
+- Successful and failed login attempts.
+- Password creation/reset/change.
+- Account suspension or activation.
+- Device trust and revocation.
+- Care relationship and permission changes.
+- Private sharing changes.
+- Task archive/delete/reopen actions.
+- Report exports.
+- Admin actions.
+
+Never include passwords, tokens, OTPs, reflection text, check-in answers,
+completion notes, or full personal records in audit metadata.
+
+
+20. SYSTEM SETTINGS COLLECTION
+==============================
+
+Purpose:
+
+Stores non-secret Admin configuration. Secrets stay in environment variables.
+
+systemSettings {
+  _id: ObjectId,
+  key: "global",
+
+  defaultMissedTaskAlertMinutes: Number,
+  defaultMissedCheckInMinutes: Number,
+  defaultCheckInTimeMinute: Number,
+
+  maximumImageBytes: Number,
+  maximumVoiceSeconds: Number,
+  otpExpiryMinutes: Number,
+
+  notificationRetentionDays: Number,
+  auditRetentionDays: Number,
+  reportExportRetentionDays: Number,
+  deletedAccountRetentionDays: Number,
+
+  maintenanceMode: Boolean,
+
+  notificationTemplates: {
+    taskReminder: String,
+    missedTask: String,
+    missedCheckIn: String,
+    dailySummary: String
+  },
+
+  version: Number,
+  updatedByAdminId: ObjectId,
+  createdAt: Date,
+  updatedAt: Date
+}
+
+Required index:
+
+- { key: 1 } unique
+
+Do not store JWT secrets, database credentials, email passwords, AWS keys, or
+OTP provider secrets in this collection.
+
+
+21. DERIVED DATA - DO NOT STORE AS SOURCE OF TRUTH
+==================================================
+
+The following values should be calculated from source collections:
+
+- Total tasks today.
+- Completed, pending, missed, and overdue counts.
+- Completion percentage.
+- "5 of 9 completed" summaries.
+- Current and longest streaks.
+- Now, Upcoming, and Overdue task groups.
+- On-time/late labels.
+- Next task.
+- Latest check-in.
+- Mood, energy, sleep, stress, and activity trends.
+- Weekly chart bars.
+- Routine-pattern warnings.
+- Unread notification count.
+- Recent activity cards.
+- Active-user counts.
+- Daily, weekly, and monthly report rows.
+- Age calculated from dateOfBirth.
+
+If performance later requires cached aggregates, those documents must be
+rebuildable and include generatedAt, rangeStart, rangeEnd, and sourceVersion.
+
+
+22. OFFLINE AND IDEMPOTENCY RULES
+=================================
+
+- Task completion and daily check-in requests include a client-generated UUID
+  called clientMutationId.
+- Repeating a request with the same clientMutationId returns the original result
+  rather than creating a duplicate.
+- Store clientRecordedAt and serverReceivedAt separately.
+- The server calculates on-time/late status; it does not trust the phone.
+- A check-in is unique by secondaryUserId + localDate.
+- A task occurrence is unique by taskId + scheduledStartAt.
+- Media is uploaded with its own idempotent key before its ObjectId is attached
+  to a completion.
+- Pending synchronization status remains on the device and is not domain truth
+  in MongoDB.
+- Pull incremental changes using a stable updatedAt + _id cursor.
+
+
+23. DELETION AND RETENTION RULES
+================================
+
+- User deletion first revokes sessions and devices.
+- Users use deletionRequestedAt, deletedAt, and purgeAt.
+- Care relationships are revoked rather than physically deleted immediately.
+- Tasks are archived/soft-deleted; future occurrences are cancelled.
+- Historical task occurrences and check-ins remain until retention permits
+  deletion.
+- OTPs, expired sessions, notification history, and report exports may use TTL.
+- TTL deletion is asynchronous and does not cascade to referenced documents.
+- A cleanup job must delete local/S3 files separately.
+- Audit logs generally have a longer configurable retention period.
+
+
+24. ROLE AND OWNERSHIP RULES
+============================
+
+Admin:
+
+- Manages accounts and system operations.
+- Does not automatically receive access to private reflections or personal
+  completion content.
+
+Primary User:
+
+- Can access only Secondary Users connected through an active relationship.
+- Needs specific permission for credentials, tasks, images, check-ins, and
+  missed alerts.
+- Can set/reset a Secondary password but cannot retrieve the existing password.
+
+Secondary User:
+
+- Can access only their own tasks, occurrences, completions, check-ins,
+  notifications, devices, and preferences.
+- Controls reflection visibility.
+- Cannot grant themselves Primary or Admin privileges through request data.
+
+Every protected backend query must use the authenticated user and verify role,
+ownership, relationship status, and permissions. A user ID sent by the mobile
+app is never enough authorization by itself.
+
+
+25. IMPORTANT MODELING DECISIONS
+================================
+
+- Use one users collection for all roles.
+- Use a separate careRelationships collection for authorization and sharing.
+- Separate recurring task definitions from scheduled task occurrences.
+- Embed the one bounded completion object inside its task occurrence.
+- Pre-create daily check-in records so missed check-ins can exist.
+- Keep device installations separate from refresh-token sessions.
+- Store support messages as a notification type because the current feature is
+  one-way encouragement, not a public or real-time chat system.
+- Store files outside MongoDB and reference private media metadata.
+- Keep reports derived; store only export jobs/files.
+- Do not implement both Secondary OTP/PIN and username/password login flows.
+
+
+END OF DATABASE SCHEMA
+======================

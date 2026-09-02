@@ -1,0 +1,151 @@
+const ApiError = require("../utils/api-error");
+const { normalizeE164Phone } = require("../utils/normalization");
+const {
+  addError,
+  throwIfErrors,
+  requirePlainBody,
+  rejectUnknownKeys,
+  normalizeEmail,
+  validatePassword,
+} = require("./user.validator");
+
+function validatePrimaryLogin(body) {
+  const fieldErrors = {};
+
+  if (
+    body === null ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    Object.getPrototypeOf(body) !== Object.prototype
+  ) {
+    throw new ApiError(
+      400,
+      "VALIDATION_ERROR",
+      "The request body must be a JSON object.",
+      { body: "Send a JSON object." }
+    );
+  }
+
+  for (const field of Object.keys(body)) {
+    if (!["phone", "password"].includes(field)) {
+      fieldErrors[field] = "This field is not allowed.";
+    }
+  }
+
+  const phone = normalizeE164Phone(body.phone);
+  if (!phone) {
+    fieldErrors.phone =
+      "Use E.164 format, for example +9779812345678.";
+  }
+
+  const password = body.password;
+  if (typeof password !== "string" || password.length === 0) {
+    fieldErrors.password = "Password is required.";
+  } else if (Buffer.byteLength(password, "utf8") > 72) {
+    fieldErrors.password = "Password must not exceed 72 UTF-8 bytes.";
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    throw new ApiError(
+      400,
+      "VALIDATION_ERROR",
+      "Some fields are invalid.",
+      fieldErrors
+    );
+  }
+
+  return { phone, password };
+}
+
+function validateSecondaryLogin(body) {
+  const fieldErrors = {};
+
+  if (
+    body === null ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    Object.getPrototypeOf(body) !== Object.prototype
+  ) {
+    throw new ApiError(
+      400,
+      "VALIDATION_ERROR",
+      "The request body must be a JSON object.",
+      { body: "Send a JSON object." }
+    );
+  }
+
+  for (const field of Object.keys(body)) {
+    if (!["username", "password"].includes(field)) {
+      fieldErrors[field] = "This field is not allowed.";
+    }
+  }
+
+  const username =
+    typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+  if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username)) {
+    fieldErrors.username =
+      "Use 3 to 30 lowercase letters, numbers, dots, underscores, or hyphens.";
+  }
+
+  const password = body.password;
+  if (typeof password !== "string" || password.length === 0) {
+    fieldErrors.password = "Password is required.";
+  } else if (Buffer.byteLength(password, "utf8") > 72) {
+    fieldErrors.password = "Password must not exceed 72 UTF-8 bytes.";
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    throw new ApiError(
+      400,
+      "VALIDATION_ERROR",
+      "Some fields are invalid.",
+      fieldErrors
+    );
+  }
+
+  return { username, password };
+}
+
+function validateAdminLogin(body) {
+  const errors = {};
+  requirePlainBody(body);
+  rejectUnknownKeys(body, new Set(["email", "password"]), errors);
+
+  const email = normalizeEmail(body.email, errors, { required: true });
+
+  if (typeof body.password !== "string" || !body.password) {
+    addError(errors, "password", "Enter your password.");
+  }
+
+  throwIfErrors(errors);
+  return { email, password: body.password };
+}
+
+function validateChangePassword(body) {
+  const errors = {};
+  requirePlainBody(body);
+  rejectUnknownKeys(body, new Set(["currentPassword", "newPassword"]), errors);
+
+  if (typeof body.currentPassword !== "string" || !body.currentPassword) {
+    addError(errors, "currentPassword", "Enter your current password.");
+  }
+
+  const newPassword = validatePassword(body.newPassword, errors, "newPassword");
+
+  if (
+    typeof body.currentPassword === "string" &&
+    body.currentPassword === body.newPassword
+  ) {
+    addError(errors, "newPassword", "Choose a password you have not used before.");
+  }
+
+  throwIfErrors(errors);
+  return { currentPassword: body.currentPassword, newPassword };
+}
+
+module.exports = {
+  validatePrimaryLogin,
+  validateSecondaryLogin,
+  validateAdminLogin,
+  validateChangePassword,
+};

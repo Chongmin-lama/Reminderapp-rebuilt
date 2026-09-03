@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import * as Application from "expo-application";
+import * as Device from "expo-device";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
@@ -17,7 +18,7 @@ import { useAuth } from "@/services/auth/auth-context";
 
 const INSTALLATION_KEY = "carecheck.installationId";
 
-async function getInstallationId(): Promise<string> {
+export async function getInstallationId(): Promise<string> {
   if (Platform.OS === "web") return "web-installation-placeholder";
 
   const stored = await SecureStore.getItemAsync(INSTALLATION_KEY);
@@ -47,7 +48,12 @@ export function useDeviceRegistration() {
         await registerDevice({
           installationId,
           platform: Platform.OS === "ios" ? "ios" : "android",
-          deviceName: Application.applicationName || undefined,
+          deviceName: Device.modelName || Device.deviceName || Application.applicationName || undefined,
+          manufacturer: Device.manufacturer || undefined,
+          modelName: Device.modelName || undefined,
+          osName: Device.osName || Platform.OS,
+          osVersion: Device.osVersion || undefined,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || undefined,
           appVersion: Application.nativeApplicationVersion || undefined,
         });
       } catch {

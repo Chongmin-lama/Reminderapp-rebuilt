@@ -25,9 +25,20 @@ export type SafeUser = {
     passwordChangedAt?: string;
     lastLoginAt?: string;
   };
+  notificationPreferences?: NotificationPreferences;
   createdAt: string;
   updatedAt: string;
   version: number;
+};
+
+export type NotificationPreferences = {
+  missedImportantTasks?: boolean;
+  incompleteTasks?: boolean;
+  missedCheckIns?: boolean;
+  patternAlerts?: boolean;
+  channel?: "push" | "email" | "both";
+  newLoginAlerts?: boolean;
+  hidePrivateNotificationPreviews?: boolean;
 };
 
 export type ApiErrorEnvelope = {
@@ -84,6 +95,18 @@ export type CurrentUserResponse = {
   data: { user: SafeUser };
 };
 
+export type UpdateCurrentUserInput = {
+  fullName?: string;
+  phone?: string;
+  email?: string;
+  timezone?: string;
+  notificationPreferences?: NotificationPreferences;
+};
+
+export type UpdateCurrentUserResponse = {
+  data: { user: SafeUser };
+};
+
 export type ChangePasswordInput = {
   currentPassword: string;
   newPassword: string;
@@ -98,6 +121,24 @@ export type ChangePasswordResponse = {
       expiresInSeconds: number;
     };
   };
+};
+
+export type Device = {
+  id: string;
+  installationId: string;
+  platform: "android" | "ios";
+  deviceName?: string;
+  manufacturer?: string;
+  modelName?: string;
+  osName?: string;
+  osVersion?: string;
+  timezone?: string;
+  appVersion?: string;
+  status: "active" | "revoked";
+  trustedAt?: string;
+  lastSeenAt?: string;
+  hasPushToken: boolean;
+  security?: { appLockEnabled?: boolean };
 };
 
 /* --------------------------------- care --------------------------------- */
@@ -575,6 +616,11 @@ export type RegisterDeviceInput = {
   installationId: string;
   platform: "android" | "ios";
   deviceName?: string;
+  manufacturer?: string;
+  modelName?: string;
+  osName?: string;
+  osVersion?: string;
+  timezone?: string;
   appVersion?: string;
   expoPushToken?: string;
 };

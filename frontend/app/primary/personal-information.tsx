@@ -1,5 +1,8 @@
 import { AppIcon } from "@/components/app-icon";
-import { useState } from "react";
+import { ApiClientError } from "@/services/api/client";
+import { updateCurrentUser } from "@/services/api/auth";
+import { useAuth } from "@/services/auth/auth-context";
+import { useEffect, useState } from "react";
 import {
   Pressable,
   Text,
@@ -22,13 +25,6 @@ type ProfileDetails = {
   phone: string;
   email: string;
   timezone: string;
-};
-
-const initialDetails: ProfileDetails = {
-  name: "Maya Shrestha",
-  phone: "+977 9812345678",
-  email: "maya.shrestha@example.com",
-  timezone: "Asia/Kathmandu",
 };
 
 const timezones = [
@@ -74,9 +70,36 @@ function ProfileField({
 }
 
 export default function PersonalInformationScreen() {
+  const { user, refresh } = useAuth();
+  const profile = user?.profile;
+  const initialDetails: ProfileDetails = {
+    name: profile?.fullName || "",
+    phone: profile?.phoneE164 || "",
+    email: profile?.emailNormalized || "",
+    timezone: profile?.timezone || "Asia/Kathmandu",
+  };
   const [details, setDetails] = useState(initialDetails);
   const [savedDetails, setSavedDetails] = useState(initialDetails);
   const [showSaved, setShowSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    const nextDetails: ProfileDetails = {
+      name: profile?.fullName || "",
+      phone: profile?.phoneE164 || "",
+      email: profile?.emailNormalized || "",
+      timezone: profile?.timezone || "Asia/Kathmandu",
+    };
+    setDetails(nextDetails);
+    setSavedDetails(nextDetails);
+  }, [
+    user?.id,
+    profile?.fullName,
+    profile?.phoneE164,
+    profile?.emailNormalized,
+    profile?.timezone,
+  ]);
 
   const update = (key: keyof ProfileDetails, value: string) => {
     setDetails((current) => ({ ...current, [key]: value }));
@@ -93,7 +116,7 @@ export default function PersonalInformationScreen() {
     details.email !== savedDetails.email ||
     details.timezone !== savedDetails.timezone;
 
-  const saveChanges = () => {
+  const saveChanges = async () => {
     if (!isValid || !isDirty) return;
     const cleanDetails = {
       ...details,
@@ -101,9 +124,29 @@ export default function PersonalInformationScreen() {
       phone: details.phone.trim(),
       email: details.email.trim().toLowerCase(),
     };
-    setDetails(cleanDetails);
-    setSavedDetails(cleanDetails);
-    setShowSaved(true);
+    setIsSaving(true);
+    setSaveError(null);
+    setShowSaved(false);
+    try {
+      await updateCurrentUser({
+        fullName: cleanDetails.name,
+        phone: cleanDetails.phone,
+        email: cleanDetails.email,
+        timezone: cleanDetails.timezone,
+      });
+      setDetails(cleanDetails);
+      setSavedDetails(cleanDetails);
+      await refresh();
+      setShowSaved(true);
+    } catch (error) {
+      setSaveError(
+        error instanceof ApiClientError
+          ? error.message
+          : "Could not save your profile. Please try again.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -126,8 +169,17 @@ export default function PersonalInformationScreen() {
             color={primaryColors.success}
           />
           <Text className="flex-1 font-bold text-brand-text">
-            Your profile changes have been saved on this device.
+            Your profile changes have been saved.
           </Text>
+        </View>
+      ) : null}
+
+      {saveError ? (
+        <View
+          accessibilityRole="alert"
+          className="mb-3 rounded-2xl border border-brand-error/30 bg-red-50 p-4"
+        >
+          <Text className="font-bold text-brand-error">{saveError}</Text>
         </View>
       ) : null}
 
@@ -204,12 +256,18 @@ export default function PersonalInformationScreen() {
                 accessibilityState={{ checked: selected }}
                 onPress={() => update("timezone", item.value)}
                 className={`min-h-14 flex-row items-center rounded-2xl border px-4 py-3 active:opacity-75 ${
-                  selected ? "border-brand-navy bg-brand-aqua" : "border-black bg-white"
+                  selected
+                    ? "border-brand-navy bg-brand-aqua"
+                    : "border-black bg-white"
                 }`}
               >
                 <View className="flex-1">
-                  <Text className="font-semibold text-brand-text">{item.label}</Text>
-                  <Text className="mt-0.5 text-sm text-[#687572]">{item.offset}</Text>
+                  <Text className="font-semibold text-brand-text">
+                    {item.label}
+                  </Text>
+                  <Text className="mt-0.5 text-sm text-[#687572]">
+                    {item.offset}
+                  </Text>
                 </View>
                 <AppIcon
                   name={selected ? "radio-button-on" : "radio-button-off"}
@@ -224,16 +282,16 @@ export default function PersonalInformationScreen() {
 
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ disabled: !isValid || !isDirty }}
-        disabled={!isValid || !isDirty}
+        accessibilityState={{ disabled: !isValid || !isDirty || isSaving }}
+        disabled={!isValid || !isDirty || isSaving}
         onPress={saveChanges}
         className={`min-h-14 flex-row items-center justify-center gap-2 rounded-2xl bg-brand-navy px-5 py-4 active:opacity-75 ${
-          !isValid || !isDirty ? "opacity-40" : ""
+          !isValid || !isDirty || isSaving ? "opacity-40" : ""
         }`}
       >
         <AppIcon name="checkmark" size={22} color={primaryColors.white} />
         <Text className="text-base font-semibold text-white">
-          {isDirty ? "Save changes" : "Changes saved"}
+          {isSaving ? "Saving..." : isDirty ? "Save changes" : "Changes saved"}
         </Text>
       </Pressable>
     </PrimaryScreen>

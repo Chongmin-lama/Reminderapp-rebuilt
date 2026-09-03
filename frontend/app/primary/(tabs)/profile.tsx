@@ -59,7 +59,20 @@ const settings: {
 ];
 
 export default function PrimaryProfileScreen() {
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
+  const fullName = user?.profile.fullName || "Your profile";
+  const initials = fullName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((namePart) => namePart[0])
+    .join("")
+    .toUpperCase();
+  const roleLabel =
+    user?.role === "primary" ? "Care Taker" : user?.role || "Account";
+  const statusLabel = (user?.status || "active")
+    .replace(/_/g, " ")
+    .toUpperCase();
 
   // Clearing the session is what actually logs the user out. Navigating to the
   // login screen while the token is still stored would let the route guard see
@@ -79,16 +92,18 @@ export default function PrimaryProfileScreen() {
 
       <PrimaryCard className="items-center bg-brand-aqua py-6">
         <View className="h-24 w-24 items-center justify-center rounded-full border-2 border-slate-200 bg-white">
-          <Text className="text-4xl font-semibold text-brand-navy">MS</Text>
+          <Text className="text-4xl font-semibold text-brand-navy">
+            {initials}
+          </Text>
         </View>
         <Text className="mt-3 text-2xl font-semibold text-brand-text">
-          Maya Shrestha
+          {fullName}
         </Text>
-        <Text className="mt-1 font-semibold text-[#4E5668]">
-          Care Taker
-        </Text>
+        <Text className="mt-1 font-semibold text-[#4E5668]">{roleLabel}</Text>
         <View className="mt-3 rounded-full bg-brand-success px-4 py-1.5">
-          <Text className="text-xs font-semibold text-white">ACCOUNT ACTIVE</Text>
+          <Text className="text-xs font-semibold text-white">
+            ACCOUNT {statusLabel}
+          </Text>
         </View>
       </PrimaryCard>
 

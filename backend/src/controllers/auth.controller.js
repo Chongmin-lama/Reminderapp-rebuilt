@@ -1,10 +1,13 @@
 const authService = require("../services/auth.service");
+const userService = require("../services/user.service");
+const env = require("../config/env");
 const {
   validatePrimaryLogin,
   validateSecondaryLogin,
   validateAdminLogin,
   validateChangePassword,
 } = require("../validators/auth.validator");
+const { validateUpdateUser } = require("../validators/user.validator");
 
 function requestContext(req) {
   return { requestId: req.id, ip: req.ip };
@@ -35,7 +38,11 @@ async function logout(req, res) {
 
 async function changePassword(req, res) {
   const input = validateChangePassword(req.body);
-  const result = await authService.changeOwnPassword(input, req.auth, requestContext(req));
+  const result = await authService.changeOwnPassword(
+    input,
+    req.auth,
+    requestContext(req),
+  );
   res.json({ data: result });
 }
 
@@ -45,8 +52,13 @@ async function changePassword(req, res) {
  * mount, so role routing is a server decision rather than a client guess.
  */
 async function getCurrentUser(req, res) {
-  const { toSafeUser } = require("../services/user.service");
-  res.json({ data: { user: toSafeUser(req.user) } });
+  res.json({ data: { user: userService.toSafeUser(req.user) } });
+}
+
+async function updateCurrentUser(req, res) {
+  const input = validateUpdateUser(req.body, env.defaultTimezone);
+  const user = await userService.updateUser(req.auth.userId, input);
+  res.json({ data: { user } });
 }
 
 module.exports = {
@@ -56,4 +68,5 @@ module.exports = {
   logout,
   changePassword,
   getCurrentUser,
+  updateCurrentUser,
 };

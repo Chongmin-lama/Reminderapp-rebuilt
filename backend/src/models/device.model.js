@@ -7,10 +7,19 @@ const mongoose = require("mongoose");
  */
 const deviceSchema = new mongoose.Schema(
   {
-    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
     installationId: { type: String, required: true },
     platform: { type: String, enum: ["android", "ios"], required: true },
     deviceName: { type: String, maxlength: 80 },
+    manufacturer: { type: String, maxlength: 80 },
+    modelName: { type: String, maxlength: 80 },
+    osName: { type: String, maxlength: 40 },
+    osVersion: { type: String, maxlength: 40 },
+    timezone: { type: String, maxlength: 80 },
     appVersion: { type: String, maxlength: 20 },
     expoPushToken: { type: String },
 
@@ -39,15 +48,19 @@ const deviceSchema = new mongoose.Schema(
       appLockEnabled: { type: Boolean, default: false },
     },
   },
-  { timestamps: true, strict: "throw", optimisticConcurrency: true }
+  { timestamps: true, strict: "throw", optimisticConcurrency: true },
 );
 
 deviceSchema.index({ installationId: 1 }, { unique: true });
 deviceSchema.index(
   { expoPushToken: 1 },
-  { unique: true, partialFilterExpression: { expoPushToken: { $type: "string" } } }
+  {
+    unique: true,
+    partialFilterExpression: { expoPushToken: { $type: "string" } },
+  },
 );
 deviceSchema.index({ userId: 1, status: 1, lastSeenAt: -1 });
 
-module.exports = mongoose.models.Device || mongoose.model("Device", deviceSchema, "devices");
+module.exports =
+  mongoose.models.Device || mongoose.model("Device", deviceSchema, "devices");
 module.exports.deviceSchema = deviceSchema;

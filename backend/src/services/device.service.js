@@ -31,12 +31,20 @@ function toDeviceView(device) {
     installationId: device.installationId,
     platform: device.platform,
     deviceName: device.deviceName,
+    manufacturer: device.manufacturer,
+    modelName: device.modelName,
+    osName: device.osName,
+    osVersion: device.osVersion,
+    timezone: device.timezone,
     appVersion: device.appVersion,
     status: device.status,
     hasPushToken: Boolean(device.expoPushToken),
     trustedAt: device.trustedAt,
     lastSeenAt: device.lastSeenAt,
-    accessibility: { ...ACCESSIBILITY_DEFAULTS, ...(device.accessibility?.toObject?.() || device.accessibility) },
+    accessibility: {
+      ...ACCESSIBILITY_DEFAULTS,
+      ...(device.accessibility?.toObject?.() || device.accessibility),
+    },
     security: device.security,
   };
 }
@@ -50,7 +58,9 @@ function toDeviceView(device) {
  * the previous user.
  */
 async function registerDevice(input, actor, context) {
-  const existing = await Device.findOne({ installationId: input.installationId });
+  const existing = await Device.findOne({
+    installationId: input.installationId,
+  });
 
   if (existing && String(existing.userId) !== String(actor.userId)) {
     existing.userId = actor.userId;
@@ -63,17 +73,25 @@ async function registerDevice(input, actor, context) {
     existing.accessibility = { ...ACCESSIBILITY_DEFAULTS };
   }
 
-  const device = existing || new Device({
-    userId: actor.userId,
-    installationId: input.installationId,
-    accessibility: { ...ACCESSIBILITY_DEFAULTS },
-  });
+  const device =
+    existing ||
+    new Device({
+      userId: actor.userId,
+      installationId: input.installationId,
+      accessibility: { ...ACCESSIBILITY_DEFAULTS },
+    });
 
   device.platform = input.platform;
   device.deviceName = input.deviceName;
+  device.manufacturer = input.manufacturer;
+  device.modelName = input.modelName;
+  device.osName = input.osName;
+  device.osVersion = input.osVersion;
+  device.timezone = input.timezone;
   device.appVersion = input.appVersion;
   device.lastSeenAt = new Date();
-  if (input.expoPushToken !== undefined) device.expoPushToken = input.expoPushToken;
+  if (input.expoPushToken !== undefined)
+    device.expoPushToken = input.expoPushToken;
   if (!device.trustedAt) device.trustedAt = new Date();
   device.status = "active";
 
@@ -101,13 +119,19 @@ async function registerDevice(input, actor, context) {
  * the app can render before registration completes.
  */
 async function getMyAccessibility(actor) {
-  const device = await Device.findOne({ userId: actor.userId, status: "active" }).sort({
+  const device = await Device.findOne({
+    userId: actor.userId,
+    status: "active",
+  }).sort({
     lastSeenAt: -1,
   });
 
   return {
     accessibility: device
-      ? { ...ACCESSIBILITY_DEFAULTS, ...(device.accessibility?.toObject?.() || device.accessibility) }
+      ? {
+          ...ACCESSIBILITY_DEFAULTS,
+          ...(device.accessibility?.toObject?.() || device.accessibility),
+        }
       : { ...ACCESSIBILITY_DEFAULTS },
     deviceId: device ? String(device._id) : null,
   };
@@ -122,7 +146,10 @@ async function getMyAccessibility(actor) {
  * explain.
  */
 async function updateMyAccessibility(input, actor, context) {
-  const device = await Device.findOne({ userId: actor.userId, status: "active" }).sort({
+  const device = await Device.findOne({
+    userId: actor.userId,
+    status: "active",
+  }).sort({
     lastSeenAt: -1,
   });
 
@@ -130,7 +157,7 @@ async function updateMyAccessibility(input, actor, context) {
     throw new ApiError(
       409,
       "DEVICE_NOT_REGISTERED",
-      "Register this device before changing its settings."
+      "Register this device before changing its settings.",
     );
   }
 
@@ -155,6 +182,39 @@ async function updateMyAccessibility(input, actor, context) {
   });
 
   return { accessibility: device.accessibility, deviceId: String(device._id) };
+}
+
+async function updateMySecurity(input, actor, context) {
+  const device = await Device.findOne({
+    userId: actor.userId,
+    status: "active",
+  }).sort({
+    lastSeenAt: -1,
+  });
+
+  if (!device) {
+    throw new ApiError(
+      409,
+      "DEVICE_NOT_REGISTERED",
+      "Register this device before changing its settings.",
+    );
+  }
+
+  device.security = { ...device.security, ...input };
+  device.lastSeenAt = new Date();
+  await device.save();
+  await auditService.record({
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "device.update_security",
+    targetType: "device",
+    targetId: device._id,
+    result: "success",
+    requestId: context.requestId,
+    ip: context.ip,
+  });
+
+  return { security: device.security, deviceId: String(device._id) };
 }
 
 /** Devices for the caller, or for a care receiver the caller supports. */
@@ -211,6 +271,7 @@ module.exports = {
   registerDevice,
   getMyAccessibility,
   updateMyAccessibility,
+  updateMySecurity,
   listDevices,
   revokeDevice,
   toDeviceView,

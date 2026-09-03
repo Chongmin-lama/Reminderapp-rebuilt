@@ -22,8 +22,19 @@ function validateRegisterDevice(body) {
 
   rejectUnknownKeys(
     body,
-    new Set(["installationId", "platform", "deviceName", "appVersion", "expoPushToken"]),
-    errors
+    new Set([
+      "installationId",
+      "platform",
+      "deviceName",
+      "manufacturer",
+      "modelName",
+      "osName",
+      "osVersion",
+      "timezone",
+      "appVersion",
+      "expoPushToken",
+    ]),
+    errors,
   );
 
   if (
@@ -37,7 +48,15 @@ function validateRegisterDevice(body) {
     addError(errors, "platform", "Choose android or ios.");
   }
 
-  for (const [field, maxLength] of [["deviceName", 80], ["appVersion", 20]]) {
+  for (const [field, maxLength] of [
+    ["deviceName", 80],
+    ["manufacturer", 80],
+    ["modelName", 80],
+    ["osName", 40],
+    ["osVersion", 40],
+    ["timezone", 80],
+    ["appVersion", 20],
+  ]) {
     if (body[field] === undefined) continue;
     if (typeof body[field] !== "string" || body[field].length > maxLength) {
       addError(errors, field, `Use ${maxLength} characters or fewer.`);
@@ -59,6 +78,11 @@ function validateRegisterDevice(body) {
     installationId: body.installationId,
     platform: body.platform,
     deviceName: body.deviceName,
+    manufacturer: body.manufacturer,
+    modelName: body.modelName,
+    osName: body.osName,
+    osVersion: body.osVersion,
+    timezone: body.timezone,
     appVersion: body.appVersion,
     expoPushToken: body.expoPushToken,
   };
@@ -68,7 +92,11 @@ function validateAccessibilityUpdate(body) {
   const errors = {};
   requirePlainBody(body);
 
-  rejectUnknownKeys(body, new Set([...BOOLEAN_SETTINGS, "reminderVolume"]), errors);
+  rejectUnknownKeys(
+    body,
+    new Set([...BOOLEAN_SETTINGS, "reminderVolume"]),
+    errors,
+  );
 
   const result = {};
 
@@ -97,4 +125,22 @@ function validateAccessibilityUpdate(body) {
   return result;
 }
 
-module.exports = { validateRegisterDevice, validateAccessibilityUpdate, BOOLEAN_SETTINGS };
+function validateSecurityUpdate(body) {
+  const errors = {};
+  requirePlainBody(body);
+  rejectUnknownKeys(body, new Set(["appLockEnabled"]), errors);
+
+  if (typeof body.appLockEnabled !== "boolean") {
+    addError(errors, "appLockEnabled", "This setting must be true or false.");
+  }
+
+  throwIfErrors(errors);
+  return { appLockEnabled: body.appLockEnabled };
+}
+
+module.exports = {
+  validateRegisterDevice,
+  validateAccessibilityUpdate,
+  validateSecurityUpdate,
+  BOOLEAN_SETTINGS,
+};

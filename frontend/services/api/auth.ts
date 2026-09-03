@@ -11,6 +11,8 @@ import type {
   LoginSecondaryResponse,
   RegisterPrimaryInput,
   RegisterPrimaryResponse,
+  UpdateCurrentUserInput,
+  UpdateCurrentUserResponse,
 } from "@/types/api";
 
 export function normalizePrimaryPhone(value: string): string | null {
@@ -81,6 +83,13 @@ export async function loginAdmin(input: LoginAdminInput) {
 /** Restores a session from the stored token; the server decides the role. */
 export async function fetchCurrentUser() {
   return requestJson<CurrentUserResponse>("/api/v1/auth/me", { method: "GET" });
+}
+
+export async function updateCurrentUser(input: UpdateCurrentUserInput) {
+  return requestJson<UpdateCurrentUserResponse>("/api/v1/auth/me", {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
 }
 
 export async function logout() {

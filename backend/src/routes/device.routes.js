@@ -1,6 +1,9 @@
 const express = require("express");
 const controller = require("../controllers/device.controller");
-const { requireAuth, requirePasswordChanged } = require("../middleware/auth.middleware");
+const {
+  requireAuth,
+  requirePasswordChanged,
+} = require("../middleware/auth.middleware");
 
 const router = express.Router();
 
@@ -13,6 +16,7 @@ router.post("/", controller.registerDevice);
 
 router.get("/me/accessibility", controller.getMyAccessibility);
 router.patch("/me/accessibility", controller.updateMyAccessibility);
+router.patch("/me/security", controller.updateMySecurity);
 
 router.get("/", requirePasswordChanged, controller.listDevices);
 router.delete("/:deviceId", requirePasswordChanged, controller.revokeDevice);

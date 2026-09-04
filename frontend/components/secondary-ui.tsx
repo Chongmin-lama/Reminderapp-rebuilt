@@ -78,7 +78,10 @@ export function SecondaryPageHeader({
         {title}
       </Text>
       {subtitle ? (
-        <Text className="mt-1" style={{ ...type(15), color: theme.colours.mutedText }}>
+        <Text
+          className="mt-1"
+          style={{ ...type(15), color: theme.colours.mutedText }}
+        >
           {subtitle}
         </Text>
       ) : null}
@@ -108,7 +111,8 @@ export function LargeActionButton({
       : variant === "danger"
         ? theme.colours.danger
         : theme.colours.surface;
-  const foreground = variant === "secondary" ? theme.colours.text : theme.colours.onAccent;
+  const foreground =
+    variant === "secondary" ? theme.colours.text : theme.colours.onAccent;
 
   return (
     <Pressable
@@ -122,16 +126,24 @@ export function LargeActionButton({
       style={{
         minHeight: theme.minTouchTarget,
         backgroundColor: background,
-        borderColor: variant === "secondary" ? theme.colours.border : background,
+        borderColor:
+          variant === "secondary" ? theme.colours.border : background,
         borderWidth: variant === "secondary" ? 2 : 0,
         opacity: disabled ? 0.4 : 1,
       }}
       className="flex-row items-center justify-center gap-2 rounded-2xl px-5 py-4 active:opacity-75"
     >
       {icon ? (
-        <AppIcon name={icon} size={Math.round(22 * theme.scale)} color={foreground} />
+        <AppIcon
+          name={icon}
+          size={Math.round(22 * theme.scale)}
+          color={foreground}
+        />
       ) : null}
-      <Text className="font-semibold" style={{ ...type(16), color: foreground }}>
+      <Text
+        className="font-semibold"
+        style={{ ...type(16), color: foreground }}
+      >
         {label}
       </Text>
     </Pressable>
@@ -160,22 +172,30 @@ export function ChoiceChip({
       onPress={onPress}
       style={{
         minHeight: theme.minTouchTarget,
-        backgroundColor: selected ? theme.colours.accent : theme.colours.surface,
+        backgroundColor: selected
+          ? theme.colours.accent
+          : theme.colours.surface,
         borderColor: selected ? theme.colours.accent : theme.colours.border,
         // A thicker border in high contrast: the selected state must be
         // distinguishable without relying on colour alone.
         borderWidth: theme.colours.border === "#000000" ? 2 : 1,
       }}
-      className="flex-1 items-center justify-center rounded-xl px-3 py-3 active:opacity-75"
+      className="flex-1 items-center justify-center rounded-xl px-3 active:opacity-75"
     >
       {icon ? (
-        <Text className="mb-1" style={{ fontSize: Math.round(24 * theme.scale) }}>
+        <Text
+          className="mb-1"
+          style={{ fontSize: Math.round(24 * theme.scale) }}
+        >
           {icon}
         </Text>
       ) : null}
       <Text
         className="text-center font-semibold"
-        style={{ ...type(14), color: selected ? theme.colours.onAccent : theme.colours.text }}
+        style={{
+          ...type(14),
+          color: selected ? theme.colours.onAccent : theme.colours.text,
+        }}
       >
         {label}
       </Text>
@@ -192,19 +212,29 @@ export function TaskCard({ task }: { task: SecondaryTask }) {
   }[task.status];
 
   return (
-    <Pressable onPress={() => router.push(`/secondary/task/${task.id}` as never)}>
+    <Pressable
+      onPress={() => router.push(`/secondary/task/${task.id}` as never)}
+    >
       <Card>
         <View className="flex-row items-center gap-3">
           <IconBox
             name={task.icon}
-            tone={task.status === "Completed" ? "green" : task.status === "Now" ? "red" : "aqua"}
+            tone={
+              task.status === "Completed"
+                ? "green"
+                : task.status === "Now"
+                  ? "red"
+                  : "aqua"
+            }
             color={task.status === "Now" ? palette.error : palette.navy}
           />
           <View className="flex-1">
             <Text className="text-xs font-semibold text-brand-blue">
               {task.time} · {task.category}
             </Text>
-            <Text className="mt-1 text-base font-semibold text-brand-text">{task.title}</Text>
+            <Text className="mt-1 text-base font-semibold text-brand-text">
+              {task.title}
+            </Text>
           </View>
           <View className={`rounded-full px-3 py-1.5 ${statusTone}`}>
             <Text className="text-xs font-semibold">{task.status}</Text>
@@ -233,10 +263,16 @@ export function SettingRow({
       <View className="min-h-[76px] flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <IconBox name={icon} />
         <View className="flex-1">
-          <Text className="text-base font-semibold text-brand-text">{title}</Text>
-          {subtitle ? <Text className="mt-1 text-[13px] text-[#687572]">{subtitle}</Text> : null}
+          <Text className="text-base font-semibold text-brand-text">
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text className="mt-1 text-[13px] text-[#687572]">{subtitle}</Text>
+          ) : null}
         </View>
-        {right ?? <AppIcon name="chevron-forward" size={22} color={palette.navy} />}
+        {right ?? (
+          <AppIcon name="chevron-forward" size={22} color={palette.navy} />
+        )}
       </View>
     </Pressable>
   );

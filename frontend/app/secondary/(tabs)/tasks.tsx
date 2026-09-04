@@ -178,7 +178,7 @@ export default function SecondaryTasksScreen() {
           <>
             <View className="mb-4 flex-row flex-wrap gap-2">
               {FILTERS.map(([value, label]) => (
-                <View key={value} className="min-w-[47%] flex-1">
+                <View key={value} className="min-w-[47%]">
                   <ChoiceChip
                     label={`${label} (${grouped[value].length})`}
                     selected={filter === value}

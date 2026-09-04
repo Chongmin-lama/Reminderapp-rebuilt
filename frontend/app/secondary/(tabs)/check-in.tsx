@@ -1,9 +1,19 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 import { Card, Screen, SectionTitle } from "@/components/app-ui";
-import { ChoiceChip, LargeActionButton, SecondaryPageHeader } from "@/components/secondary-ui";
+import {
+  ChoiceChip,
+  LargeActionButton,
+  SecondaryPageHeader,
+} from "@/components/secondary-ui";
 import { fetchTodayCheckIn, submitCheckIn } from "@/services/api/check-ins";
 import { ApiClientError } from "@/services/api/client";
 import type {
@@ -116,13 +126,14 @@ export default function DailyCheckInScreen() {
         setActivities(checkIn.answers.activities ?? "");
       }
       if (checkIn.reflection?.text) setReflection(checkIn.reflection.text);
-      if (checkIn.reflection?.visibility) setVisibility(checkIn.reflection.visibility);
+      if (checkIn.reflection?.visibility)
+        setVisibility(checkIn.reflection.visibility);
       setAlreadySubmitted(checkIn.state === "submitted");
     } catch (error) {
       setLoadError(
         error instanceof ApiClientError
           ? error.message
-          : "We could not load your check-in. Please try again."
+          : "We could not load your check-in. Please try again.",
       );
     } finally {
       setIsLoading(false);
@@ -150,7 +161,9 @@ export default function DailyCheckInScreen() {
           stress,
           activities,
         } as CheckInAnswers,
-        reflection: reflection.trim() ? { text: reflection.trim(), visibility } : undefined,
+        reflection: reflection.trim()
+          ? { text: reflection.trim(), visibility }
+          : undefined,
         clientRecordedAt: new Date().toISOString(),
       });
 
@@ -159,7 +172,7 @@ export default function DailyCheckInScreen() {
       setSubmitError(
         error instanceof ApiClientError
           ? error.message
-          : "Your check-in could not be saved. Please try again."
+          : "Your check-in could not be saved. Please try again.",
       );
     } finally {
       setIsSubmitting(false);
@@ -171,7 +184,9 @@ export default function DailyCheckInScreen() {
       <Screen>
         <View className="flex-1 items-center justify-center py-24">
           <ActivityIndicator size="large" color="#123F4A" />
-          <Text className="mt-4 text-lg text-[#687572]">Loading your check-in…</Text>
+          <Text className="mt-4 text-lg text-[#687572]">
+            Loading your check-in…
+          </Text>
         </View>
       </Screen>
     );
@@ -201,14 +216,16 @@ export default function DailyCheckInScreen() {
     <Screen>
       <SecondaryPageHeader
         eyebrow="DAILY CHECK-IN"
-        title={alreadySubmitted ? "Update today's check-in" : "How are you today?"}
+        title={
+          alreadySubmitted ? "Update today's check-in" : "How are you today?"
+        }
         subtitle="Choose the answers that feel right. There are no wrong answers."
       />
 
       <SectionTitle title="Mood" />
-      <View className="mb-3 flex-row flex-wrap gap-2">
+      <View className="flex-row flex-wrap gap-2">
         {MOOD_OPTIONS.map(([value, label, emoji]) => (
-          <View key={value} className="min-w-[30%] flex-1">
+          <View key={value} className="min-w-[30%]">
             <ChoiceChip
               label={label}
               icon={emoji}
@@ -220,6 +237,7 @@ export default function DailyCheckInScreen() {
       </View>
 
       <SectionTitle title="Energy" />
+
       <ChoiceRow options={ENERGY_OPTIONS} value={energy} onChange={setEnergy} />
 
       <SectionTitle title="Sleep" />
@@ -229,7 +247,11 @@ export default function DailyCheckInScreen() {
       <ChoiceRow options={STRESS_OPTIONS} value={stress} onChange={setStress} />
 
       <SectionTitle title="Daily activities" />
-      <ChoiceRow options={ACTIVITY_OPTIONS} value={activities} onChange={setActivities} />
+      <ChoiceRow
+        options={ACTIVITY_OPTIONS}
+        value={activities}
+        onChange={setActivities}
+      />
 
       <SectionTitle title="Optional reflection" />
       <Card>
@@ -243,7 +265,9 @@ export default function DailyCheckInScreen() {
           className="min-h-24 text-base leading-6 text-brand-text"
           textAlignVertical="top"
         />
-        <Text className="mt-2 text-right text-xs text-[#687572]">{reflection.length}/240</Text>
+        <Text className="mt-2 text-right text-xs text-[#687572]">
+          {reflection.length}/240
+        </Text>
       </Card>
 
       {reflection.trim() ? (
@@ -275,7 +299,9 @@ export default function DailyCheckInScreen() {
 
       {submitError ? (
         <View className="mb-3 rounded-2xl border border-brand-error/30 bg-brand-error/10 p-4">
-          <Text className="text-base font-semibold text-brand-error">{submitError}</Text>
+          <Text className="text-base font-semibold text-brand-error">
+            {submitError}
+          </Text>
         </View>
       ) : null}
 
@@ -286,7 +312,13 @@ export default function DailyCheckInScreen() {
       ) : null}
 
       <LargeActionButton
-        label={isSubmitting ? "Saving…" : alreadySubmitted ? "Update check-in" : "Finish check-in"}
+        label={
+          isSubmitting
+            ? "Saving…"
+            : alreadySubmitted
+              ? "Update check-in"
+              : "Finish check-in"
+        }
         icon="checkmark-circle"
         disabled={!complete || isSubmitting}
         onPress={handleSubmit}

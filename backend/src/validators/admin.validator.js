@@ -10,6 +10,7 @@ const { validateObjectId } = require("./task.validator");
 const ROLES = new Set(["admin", "primary", "secondary"]);
 const STATUSES = new Set([
   "active",
+  "inactive",
   "login_disabled",
   "suspended",
   "deletion_requested",
@@ -24,17 +25,29 @@ function validateListUsersQuery(query) {
   const errors = {};
 
   const filters = {
-    limit: parsePositiveInteger(query.limit, 25, { min: 1, max: 100, field: "limit" }, errors),
-    offset: parsePositiveInteger(query.offset, 0, { min: 0, max: 100000, field: "offset" }, errors),
+    limit: parsePositiveInteger(
+      query.limit,
+      25,
+      { min: 1, max: 100, field: "limit" },
+      errors,
+    ),
+    offset: parsePositiveInteger(
+      query.offset,
+      0,
+      { min: 0, max: 100000, field: "offset" },
+      errors,
+    ),
   };
 
   if (query.role !== undefined) {
-    if (!ROLES.has(query.role)) addError(errors, "role", "Choose admin, primary or secondary.");
+    if (!ROLES.has(query.role))
+      addError(errors, "role", "Choose admin, primary or secondary.");
     else filters.role = query.role;
   }
 
   if (query.status !== undefined) {
-    if (!STATUSES.has(query.status)) addError(errors, "status", "Choose a valid account status.");
+    if (!STATUSES.has(query.status))
+      addError(errors, "status", "Choose a valid account status.");
     else filters.status = query.status;
   }
 
@@ -67,9 +80,21 @@ function validateAuditQuery(query) {
   const errors = {};
 
   const filters = {
-    limit: parsePositiveInteger(query.limit, 50, { min: 1, max: 200, field: "limit" }, errors),
-    offset: parsePositiveInteger(query.offset, 0, { min: 0, max: 100000, field: "offset" }, errors),
-    actorUserId: validateObjectId(query.actorUserId, "actorUserId", errors, { required: false }),
+    limit: parsePositiveInteger(
+      query.limit,
+      50,
+      { min: 1, max: 200, field: "limit" },
+      errors,
+    ),
+    offset: parsePositiveInteger(
+      query.offset,
+      0,
+      { min: 0, max: 100000, field: "offset" },
+      errors,
+    ),
+    actorUserId: validateObjectId(query.actorUserId, "actorUserId", errors, {
+      required: false,
+    }),
   };
 
   if (query.result !== undefined) {
@@ -81,8 +106,15 @@ function validateAuditQuery(query) {
   }
 
   if (query.action !== undefined) {
-    if (typeof query.action !== "string" || !/^[a-z_.]{1,60}$/.test(query.action)) {
-      addError(errors, "action", "Use a valid action prefix, for example auth. or task.");
+    if (
+      typeof query.action !== "string" ||
+      !/^[a-z_.]{1,60}$/.test(query.action)
+    ) {
+      addError(
+        errors,
+        "action",
+        "Use a valid action prefix, for example auth. or task.",
+      );
     } else {
       filters.action = query.action;
     }

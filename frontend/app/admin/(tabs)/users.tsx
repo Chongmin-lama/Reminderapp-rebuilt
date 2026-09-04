@@ -31,6 +31,11 @@ const ROLE_FILTERS: [string, string][] = [
   ["admin", "Admins"],
 ];
 
+const STATUS_FILTERS: [string, string][] = [
+  ["active", "Active"],
+  ["inactive", "Inactive"],
+];
+
 const STATUS_LABELS: Record<string, string> = {
   active: "Active",
   suspended: "Suspended",
@@ -47,7 +52,9 @@ function toneFor(status: string) {
 
 function lastSeen(user: AdminUser) {
   if (!user.lastLoginAt) return "Never signed in";
-  const days = Math.floor((Date.now() - new Date(user.lastLoginAt).getTime()) / 86400000);
+  const days = Math.floor(
+    (Date.now() - new Date(user.lastLoginAt).getTime()) / 86400000,
+  );
   if (days === 0) return "Signed in today";
   if (days === 1) return "Signed in yesterday";
   return `Signed in ${days} days ago`;
@@ -59,15 +66,23 @@ export default function AdminUsersScreen() {
 
   const [role, setRole] = useState(params.role || "");
   const [search, setSearch] = useState("");
-  const status = params.status;
+  const [status, setStatus] = useState(params.status || "");
 
   const loader = useCallback(
     async () =>
-      (await fetchAdminUsers({ role: role || undefined, status, search, limit: 50 })).data,
-    [role, status, search]
+      (
+        await fetchAdminUsers({
+          role: role || undefined,
+          status,
+          search,
+          limit: 50,
+        })
+      ).data,
+    [role, status, search],
   );
 
-  const { data, isLoading, isRefreshing, error, reload, refresh } = useApiResource(loader);
+  const { data, isLoading, isRefreshing, error, reload, refresh } =
+    useApiResource(loader);
 
   return (
     <SafeAreaView className="flex-1 bg-white" edges={["top", "left", "right"]}>
@@ -76,13 +91,21 @@ export default function AdminUsersScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor={adminColors.navy} />
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={refresh}
+            tintColor={adminColors.navy}
+          />
         }
       >
         <AdminHeader
           eyebrow="ACCOUNTS"
           title="Users"
-          subtitle={data ? `${data.total} account${data.total === 1 ? "" : "s"}` : undefined}
+          subtitle={
+            data
+              ? `${data.total} account${data.total === 1 ? "" : "s"}`
+              : undefined
+          }
         />
 
         <AdminSearchField
@@ -102,6 +125,17 @@ export default function AdminUsersScreen() {
           ))}
         </View>
 
+        <View className="mb-4 flex-row flex-wrap gap-2">
+          {STATUS_FILTERS.map(([value, label]) => (
+            <AdminFilterChip
+              key={label}
+              label={label}
+              selected={status === value}
+              onPress={() => setStatus(value)}
+            />
+          ))}
+        </View>
+
         {isLoading ? (
           <LoadingState message="Loading accounts…" />
         ) : error && !data ? (
@@ -110,13 +144,21 @@ export default function AdminUsersScreen() {
           <EmptyState
             icon="people-outline"
             title="No accounts found"
-            message={search ? "Try a different search." : "No accounts match this filter."}
+            message={
+              search
+                ? "Try a different search."
+                : "No accounts match this filter."
+            }
           />
         ) : (
           data.users.map((user) => (
             <AdminListRow
               key={user.id}
-              icon={user.role === "secondary" ? "person-outline" : "person-circle-outline"}
+              icon={
+                user.role === "secondary"
+                  ? "person-outline"
+                  : "person-circle-outline"
+              }
               tone={toneFor(user.status)}
               title={user.fullName || "Unnamed account"}
               subtitle={user.email || user.phone || user.username}
@@ -128,7 +170,9 @@ export default function AdminUsersScreen() {
                     label={STATUS_LABELS[user.status] || user.status}
                     tone={toneFor(user.status)}
                   />
-                  {user.isLockedOut ? <AdminPill label="Locked out" tone="warning" /> : null}
+                  {user.isLockedOut ? (
+                    <AdminPill label="Locked out" tone="warning" />
+                  ) : null}
                 </View>
               }
             />

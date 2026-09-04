@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, Text, TextInput, View } from "react-native";
 
 import { AppIcon } from "@/components/app-icon";
@@ -11,24 +11,83 @@ import {
   AdminSectionTitle,
   adminColors,
 } from "@/components/admin/admin-ui";
+import { fetchAdminSystemSettings } from "@/services/api/admin";
 
 const templates = [
-  { id: "task-reminder", name: "Task reminder", audience: "Care Receiver", title: "A task is coming up", body: "{{task_title}} is due at {{due_time}}." },
-  { id: "missed-task", name: "Missed-task alert", audience: "Care Taker", title: "A task needs attention", body: "{{secondary_name}} has not completed {{task_title}}." },
-  { id: "check-in", name: "Daily check-in", audience: "Care Receiver", title: "Time for your daily check-in", body: "Take a moment to tell us how your day is going." },
-  { id: "missed-check-in", name: "Missed check-in", audience: "Care Taker", title: "A check-in is overdue", body: "{{secondary_name}} has not completed today's check-in." },
-  { id: "access-reset", name: "Access reset", audience: "Account owner", title: "Your account access was reset", body: "Sign in again and create new secure credentials." },
-  { id: "maintenance", name: "Maintenance notice", audience: "All users", title: "Scheduled maintenance", body: "The service will be unavailable from {{start_time}} to {{end_time}}." },
+  {
+    id: "task-reminder",
+    name: "Task reminder",
+    audience: "Care Receiver",
+    title: "A task is coming up",
+    body: "{{task_title}} is due at {{due_time}}.",
+  },
+  {
+    id: "missed-task",
+    name: "Missed-task alert",
+    audience: "Care Taker",
+    title: "A task needs attention",
+    body: "{{secondary_name}} has not completed {{task_title}}.",
+  },
+  {
+    id: "check-in",
+    name: "Daily check-in",
+    audience: "Care Receiver",
+    title: "Time for your daily check-in",
+    body: "Take a moment to tell us how your day is going.",
+  },
+  {
+    id: "missed-check-in",
+    name: "Missed check-in",
+    audience: "Care Taker",
+    title: "A check-in is overdue",
+    body: "{{secondary_name}} has not completed today's check-in.",
+  },
+  {
+    id: "access-reset",
+    name: "Access reset",
+    audience: "Account owner",
+    title: "Your account access was reset",
+    body: "Sign in again and create new secure credentials.",
+  },
+  {
+    id: "maintenance",
+    name: "Maintenance notice",
+    audience: "All users",
+    title: "Scheduled maintenance",
+    body: "The service will be unavailable from {{start_time}} to {{end_time}}.",
+  },
 ];
 
 export default function NotificationTemplatesScreen() {
   const [selectedId, setSelectedId] = useState(templates[0].id);
-  const selected = useMemo(() => templates.find((template) => template.id === selectedId) ?? templates[0], [selectedId]);
+  const selected = useMemo(
+    () =>
+      templates.find((template) => template.id === selectedId) ?? templates[0],
+    [selectedId],
+  );
   const [title, setTitle] = useState(selected.title);
   const [body, setBody] = useState(selected.body);
 
+  useEffect(() => {
+    fetchAdminSystemSettings()
+      .then(({ data }) => {
+        const serverTemplates = data.settings.notificationTemplates;
+        const bodyById: Record<string, string | undefined> = {
+          "task-reminder": serverTemplates?.taskReminder,
+          "missed-task": serverTemplates?.missedTask,
+          "missed-check-in": serverTemplates?.missedCheckIn,
+        };
+        const serverBody = bodyById[selectedId];
+        if (serverBody) setBody(serverBody);
+      })
+      .catch(() => {
+        // Keep the built-in preview when system settings cannot be loaded.
+      });
+  }, [selectedId]);
+
   const chooseTemplate = (id: string) => {
-    const next = templates.find((template) => template.id === id) ?? templates[0];
+    const next =
+      templates.find((template) => template.id === id) ?? templates[0];
     setSelectedId(next.id);
     setTitle(next.title);
     setBody(next.body);
@@ -51,7 +110,11 @@ export default function NotificationTemplatesScreen() {
             onPress={() => chooseTemplate(template.id)}
             className={`min-h-12 justify-center rounded-xl border px-4 ${selectedId === template.id ? "border-brand-navy bg-brand-navy" : "border-slate-200 bg-white"}`}
           >
-            <Text className={`text-sm font-semibold ${selectedId === template.id ? "text-white" : "text-brand-text"}`}>{template.name}</Text>
+            <Text
+              className={`text-sm font-semibold ${selectedId === template.id ? "text-white" : "text-brand-text"}`}
+            >
+              {template.name}
+            </Text>
           </Pressable>
         ))}
       </View>
@@ -59,13 +122,17 @@ export default function NotificationTemplatesScreen() {
       <AdminCard>
         <View className="mb-4 flex-row items-center justify-between gap-3">
           <View className="flex-1">
-            <Text className="text-xl font-semibold text-brand-text">{selected.name}</Text>
+            <Text className="text-xl font-semibold text-brand-text">
+              {selected.name}
+            </Text>
             <Text className="mt-1 text-sm text-[#687572]">Recipient group</Text>
           </View>
           <AdminPill label={selected.audience} tone="info" />
         </View>
 
-        <Text className="mb-2 text-sm font-semibold text-brand-text">Notification title</Text>
+        <Text className="mb-2 text-sm font-semibold text-brand-text">
+          Notification title
+        </Text>
         <TextInput
           value={title}
           onChangeText={setTitle}
@@ -87,8 +154,15 @@ export default function NotificationTemplatesScreen() {
         />
 
         <View className="mt-4 flex-row items-start gap-2 rounded-xl bg-brand-aqua p-3">
-          <AppIcon name="information-circle-outline" size={19} color={adminColors.navy} />
-          <Text className="flex-1 text-sm leading-5 text-brand-text">Placeholders inside double braces are replaced when a notification is sent. Do not add passwords, OTPs, or private check-in content.</Text>
+          <AppIcon
+            name="information-circle-outline"
+            size={19}
+            color={adminColors.navy}
+          />
+          <Text className="flex-1 text-sm leading-5 text-brand-text">
+            Placeholders inside double braces are replaced when a notification
+            is sent. Do not add passwords, OTPs, or private check-in content.
+          </Text>
         </View>
       </AdminCard>
 
@@ -99,7 +173,7 @@ export default function NotificationTemplatesScreen() {
         onPress={() =>
           Alert.alert(
             "Not editable yet",
-            "Notification templates are stored in system settings. Editing them from the app is not implemented; change them in the database for now."
+            "Notification templates are stored in system settings. Editing them from the app is not implemented; change them in the database for now.",
           )
         }
       />
@@ -111,7 +185,7 @@ export default function NotificationTemplatesScreen() {
           onPress={() =>
             Alert.alert(
               "Not available yet",
-              "Sending a test notification is not implemented."
+              "Sending a test notification is not implemented.",
             )
           }
         />

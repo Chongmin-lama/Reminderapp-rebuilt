@@ -48,9 +48,13 @@ function toAdminUserView(user) {
     // Surfaced so an admin can see an account is locked out and help, without
     // being able to read anything the person has written.
     failedLoginAttempts: user.auth?.failedLoginAttempts || 0,
-    isLockedOut: Boolean(user.auth?.lockedUntil && user.auth.lockedUntil > new Date()),
+    isLockedOut: Boolean(
+      user.auth?.lockedUntil && user.auth.lockedUntil > new Date(),
+    ),
     mustChangePassword: Boolean(user.auth?.mustChangePassword),
-    createdByUserId: user.createdByUserId ? String(user.createdByUserId) : undefined,
+    createdByUserId: user.createdByUserId
+      ? String(user.createdByUserId)
+      : undefined,
     deletionRequestedAt: user.deletionRequestedAt,
   };
 }
@@ -81,10 +85,15 @@ async function getDashboard({ now = new Date() } = {}) {
       { $group: { _id: "$role", count: { $sum: 1 } } },
     ]),
     User.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
-    User.countDocuments({ createdAt: { $gte: weekAgo }, status: { $ne: "deleted" } }),
+    User.countDocuments({
+      createdAt: { $gte: weekAgo },
+      status: { $ne: "deleted" },
+    }),
     CareRelationship.countDocuments({ status: "active" }),
     Task.countDocuments({ deletedAt: { $exists: false } }),
-    TaskOccurrence.aggregate([{ $group: { _id: "$state", count: { $sum: 1 } } }]),
+    TaskOccurrence.aggregate([
+      { $group: { _id: "$state", count: { $sum: 1 } } },
+    ]),
     CheckIn.aggregate([{ $group: { _id: "$state", count: { $sum: 1 } } }]),
     Notification.countDocuments({}),
     Notification.countDocuments({ "deliveries.status": "failed" }),
@@ -96,10 +105,18 @@ async function getDashboard({ now = new Date() } = {}) {
     MediaAsset.countDocuments({ status: "ready" }),
   ]);
 
-  const byRole = Object.fromEntries(usersByRole.map((row) => [row._id, row.count]));
-  const byStatus = Object.fromEntries(usersByStatus.map((row) => [row._id, row.count]));
-  const byOccurrence = Object.fromEntries(occurrenceStates.map((row) => [row._id, row.count]));
-  const byCheckIn = Object.fromEntries(checkInStates.map((row) => [row._id, row.count]));
+  const byRole = Object.fromEntries(
+    usersByRole.map((row) => [row._id, row.count]),
+  );
+  const byStatus = Object.fromEntries(
+    usersByStatus.map((row) => [row._id, row.count]),
+  );
+  const byOccurrence = Object.fromEntries(
+    occurrenceStates.map((row) => [row._id, row.count]),
+  );
+  const byCheckIn = Object.fromEntries(
+    checkInStates.map((row) => [row._id, row.count]),
+  );
 
   // Users who have signed in within the last week. "Active" as a status is a
   // different thing from "actively using the app", and conflating them would
@@ -115,7 +132,8 @@ async function getDashboard({ now = new Date() } = {}) {
       admins: byRole.admin || 0,
       primaryUsers: byRole.primary || 0,
       secondaryUsers: byRole.secondary || 0,
-      total: (byRole.admin || 0) + (byRole.primary || 0) + (byRole.secondary || 0),
+      total:
+        (byRole.admin || 0) + (byRole.primary || 0) + (byRole.secondary || 0),
       active: byStatus.active || 0,
       suspended: byStatus.suspended || 0,
       loginDisabled: byStatus.login_disabled || 0,
@@ -161,7 +179,11 @@ async function listUsers(filters) {
   const query = {};
 
   if (filters.role) query.role = filters.role;
-  if (filters.status) query.status = filters.status;
+  if (filters.status === "inactive") {
+    query.status = {
+      $in: ["suspended", "login_disabled", "deletion_requested"],
+    };
+  } else if (filters.status) query.status = filters.status;
   else query.status = { $ne: "deleted" };
 
   if (filters.search) {
@@ -202,19 +224,32 @@ async function getUserDetail(userId) {
 
   const view = toAdminUserView(user);
 
-  const [connectionsAsPrimary, connectionsAsSecondary, taskCount, checkInCount, recentActivity] =
-    await Promise.all([
-      CareRelationship.countDocuments({ primaryUserId: userId, status: { $ne: "revoked" } }),
-      CareRelationship.countDocuments({ secondaryUserId: userId, status: { $ne: "revoked" } }),
-      user.role === "secondary"
-        ? TaskOccurrence.countDocuments({ assignedToUserId: userId })
-        : Task.countDocuments({ createdByUserId: userId }),
-      user.role === "secondary" ? CheckIn.countDocuments({ secondaryUserId: userId }) : 0,
-      AuditLog.find({ actorUserId: userId })
-        .sort({ occurredAt: -1 })
-        .limit(10)
-        .select("action result occurredAt requestId"),
-    ]);
+  const [
+    connectionsAsPrimary,
+    connectionsAsSecondary,
+    taskCount,
+    checkInCount,
+    recentActivity,
+  ] = await Promise.all([
+    CareRelationship.countDocuments({
+      primaryUserId: userId,
+      status: { $ne: "revoked" },
+    }),
+    CareRelationship.countDocuments({
+      secondaryUserId: userId,
+      status: { $ne: "revoked" },
+    }),
+    user.role === "secondary"
+      ? TaskOccurrence.countDocuments({ assignedToUserId: userId })
+      : Task.countDocuments({ createdByUserId: userId }),
+    user.role === "secondary"
+      ? CheckIn.countDocuments({ secondaryUserId: userId })
+      : 0,
+    AuditLog.find({ actorUserId: userId })
+      .sort({ occurredAt: -1 })
+      .limit(10)
+      .select("action result occurredAt requestId"),
+  ]);
 
   return {
     user: view,
@@ -252,7 +287,7 @@ async function updateUserStatus(userId, status, actor, context) {
     throw new ApiError(
       409,
       "CANNOT_MODIFY_OWN_ACCOUNT",
-      "You cannot change the status of your own account."
+      "You cannot change the status of your own account.",
     );
   }
 
@@ -269,7 +304,7 @@ async function updateUserStatus(userId, status, actor, context) {
       throw new ApiError(
         409,
         "LAST_ACTIVE_ADMIN",
-        "This is the only active administrator. Promote another before changing this account."
+        "This is the only active administrator. Promote another before changing this account.",
       );
     }
   }
@@ -312,7 +347,8 @@ async function updateUserStatus(userId, status, actor, context) {
 async function listAuditLog(filters) {
   const query = {};
 
-  if (filters.action) query.action = new RegExp(`^${escapeRegex(filters.action)}`);
+  if (filters.action)
+    query.action = new RegExp(`^${escapeRegex(filters.action)}`);
   if (filters.result) query.result = filters.result;
   if (filters.actorUserId) query.actorUserId = filters.actorUserId;
   if (filters.fromDate) query.occurredAt = { $gte: new Date(filters.fromDate) };
@@ -333,7 +369,9 @@ async function listAuditLog(filters) {
       result: entry.result,
       actorRole: entry.actorRole,
       actorName: entry.actorUserId?.profile?.fullName,
-      actorUserId: entry.actorUserId?._id ? String(entry.actorUserId._id) : undefined,
+      actorUserId: entry.actorUserId?._id
+        ? String(entry.actorUserId._id)
+        : undefined,
       targetType: entry.targetType,
       targetId: entry.targetId ? String(entry.targetId) : undefined,
       occurredAt: entry.occurredAt,
@@ -421,7 +459,7 @@ async function getSecurityActivity({ limit = 50, now = new Date() } = {}) {
   return {
     currentlyLockedAccounts: lockedAccounts,
     deniedByReasonLast24h: Object.fromEntries(
-      byReason.map((row) => [row._id || "unknown", row.count])
+      byReason.map((row) => [row._id || "unknown", row.count]),
     ),
     recentDeniedAttempts: denied.map((entry) => ({
       action: entry.action,

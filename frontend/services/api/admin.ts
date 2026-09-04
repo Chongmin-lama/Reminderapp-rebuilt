@@ -48,3 +48,25 @@ export async function fetchAuditLog(params: { limit?: number; result?: string } 
     method: "GET",
   });
 }
+
+export async function fetchAdminSystemSettings() {
+  return requestJson<{
+    data: {
+      settings: {
+        defaultMissedTaskAlertMinutes: number;
+        defaultCheckInTimeMinute: number;
+        maximumImageBytes: number;
+        maximumVoiceSeconds: number;
+        otpExpiryMinutes: number;
+        auditRetentionDays: number;
+        maintenanceMode: boolean;
+        notificationTemplates?: {
+          taskReminder?: string;
+          missedTask?: string;
+          missedCheckIn?: string;
+          dailySummary?: string;
+        };
+      };
+    };
+  }>("/api/v1/admin/settings", { method: "GET" });
+}

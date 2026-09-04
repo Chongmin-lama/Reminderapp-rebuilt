@@ -30,6 +30,16 @@ const JOBS = [
     run: () => monitoring.detectMissedCheckIns(),
   },
   {
+    name: "create-check-in-reminders",
+    everyTicks: 1,
+    run: () => monitoring.createCheckInReminders(),
+  },
+  {
+    name: "create-task-reminders",
+    everyTicks: 1,
+    run: () => monitoring.createTaskReminders(),
+  },
+  {
     name: "detect-missed-tasks",
     everyTicks: 5,
     run: () => monitoring.detectMissedTasks(),
@@ -68,7 +78,12 @@ async function runTick() {
 
       try {
         const result = await job.run();
-        if (result && Object.values(result).some((value) => typeof value === "number" && value > 0)) {
+        if (
+          result &&
+          Object.values(result).some(
+            (value) => typeof value === "number" && value > 0,
+          )
+        ) {
           console.log(`[scheduler] ${job.name}:`, JSON.stringify(result));
         }
       } catch (error) {
@@ -84,9 +99,13 @@ async function runTick() {
 function startScheduler({ intervalMs = DEFAULT_INTERVAL_MS } = {}) {
   if (timer) return timer;
 
-  console.log(`Background monitoring started (every ${Math.round(intervalMs / 1000)}s).`);
+  console.log(
+    `Background monitoring started (every ${Math.round(intervalMs / 1000)}s).`,
+  );
   timer = setInterval(() => {
-    runTick().catch((error) => console.error(`[scheduler] tick failed: ${error.message}`));
+    runTick().catch((error) =>
+      console.error(`[scheduler] tick failed: ${error.message}`),
+    );
   }, intervalMs);
 
   // Do not hold the process open on shutdown.

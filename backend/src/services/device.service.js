@@ -16,10 +16,6 @@ const accessControl = require("./access-control.service");
  */
 
 const ACCESSIBILITY_DEFAULTS = Object.freeze({
-  largeText: false,
-  largeButtons: false,
-  highContrast: false,
-  simpleNavigation: false,
   reminderVibration: true,
   voiceReminders: false,
   reminderVolume: "medium",

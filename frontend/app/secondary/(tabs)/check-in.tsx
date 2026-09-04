@@ -153,7 +153,7 @@ export default function DailyCheckInScreen() {
     setSubmitError("");
 
     try {
-      await submitCheckIn({
+      const response = await submitCheckIn({
         answers: {
           mood,
           energy,
@@ -167,7 +167,14 @@ export default function DailyCheckInScreen() {
         clientRecordedAt: new Date().toISOString(),
       });
 
-      router.push("/secondary/check-in-success" as never);
+      router.push({
+        pathname: "/secondary/check-in-success",
+        params: {
+          mood: response.data.checkIn.answers?.mood || mood,
+          localDate: response.data.checkIn.localDate,
+          edited: response.data.edited ? "true" : "false",
+        },
+      } as never);
     } catch (error) {
       setSubmitError(
         error instanceof ApiClientError

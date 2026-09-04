@@ -29,24 +29,36 @@ const VOLUMES: [ReminderVolume, string][] = [
   ["loud", "Loud"],
 ];
 
-const SWITCHES: [keyof AccessibilitySettings, string, string, Parameters<typeof AppIcon>[0]["name"]][] = [
-  ["largeText", "Bigger text", "Make all writing larger and easier to read.", "text"],
-  ["largeButtons", "Bigger buttons", "Make buttons taller and easier to tap.", "square-outline"],
-  ["highContrast", "Strong colours", "Use black on white for the clearest view.", "contrast"],
-  ["simpleNavigation", "Simple menus", "Show fewer choices on each screen.", "accessibility"],
-  ["reminderVibration", "Vibrate for reminders", "Feel a buzz when a reminder arrives.", "phone-portrait"],
-  ["voiceReminders", "Play voice messages", "Play recorded messages from your family.", "volume-high"],
+const SWITCHES: [
+  keyof AccessibilitySettings,
+  string,
+  string,
+  Parameters<typeof AppIcon>[0]["name"],
+][] = [
+  [
+    "reminderVibration",
+    "Vibrate for reminders",
+    "Feel a buzz when a reminder arrives.",
+    "phone-portrait",
+  ],
+  [
+    "voiceReminders",
+    "Play voice messages",
+    "Play recorded messages from your family.",
+    "volume-high",
+  ],
 ];
 
 export default function SecondaryAccessibilityScreen() {
-  const { settings, theme, isLoading, isSaving, error, update } = useAccessibility();
+  const { settings, theme, isLoading, isSaving, error, update } =
+    useAccessibility();
   const type = useScaledType();
 
   const toggle = useCallback(
     (key: keyof AccessibilitySettings) => {
       update({ [key]: !settings[key] } as Partial<AccessibilitySettings>);
     },
-    [settings, update]
+    [settings, update],
   );
 
   return (
@@ -73,9 +85,16 @@ export default function SecondaryAccessibilityScreen() {
             {error ? (
               <View
                 className="mb-4 rounded-2xl p-4"
-                style={{ backgroundColor: `${theme.colours.danger}1A`, borderColor: theme.colours.danger, borderWidth: 1 }}
+                style={{
+                  backgroundColor: `${theme.colours.danger}1A`,
+                  borderColor: theme.colours.danger,
+                  borderWidth: 1,
+                }}
               >
-                <Text className="font-semibold" style={{ ...type(15), color: theme.colours.danger }}>
+                <Text
+                  className="font-semibold"
+                  style={{ ...type(15), color: theme.colours.danger }}
+                >
                   {error}
                 </Text>
               </View>
@@ -103,21 +122,33 @@ export default function SecondaryAccessibilityScreen() {
                   style={{
                     width: Math.round(48 * theme.scale),
                     height: Math.round(48 * theme.scale),
-                    backgroundColor: settings[key] ? theme.colours.accent : `${theme.colours.accent}1A`,
+                    backgroundColor: settings[key]
+                      ? theme.colours.accent
+                      : `${theme.colours.accent}1A`,
                   }}
                 >
                   <AppIcon
                     name={icon}
                     size={Math.round(24 * theme.scale)}
-                    color={settings[key] ? theme.colours.onAccent : theme.colours.accent}
+                    color={
+                      settings[key]
+                        ? theme.colours.onAccent
+                        : theme.colours.accent
+                    }
                   />
                 </View>
 
                 <View className="flex-1">
-                  <Text className="font-bold" style={{ ...type(18), color: theme.colours.text }}>
+                  <Text
+                    className="font-bold"
+                    style={{ ...type(18), color: theme.colours.text }}
+                  >
                     {label}
                   </Text>
-                  <Text className="mt-1" style={{ ...type(14), color: theme.colours.mutedText }}>
+                  <Text
+                    className="mt-1"
+                    style={{ ...type(14), color: theme.colours.mutedText }}
+                  >
                     {description}
                   </Text>
                 </View>
@@ -155,8 +186,12 @@ export default function SecondaryAccessibilityScreen() {
                     style={{
                       minWidth: "22%",
                       minHeight: theme.minTouchTarget,
-                      backgroundColor: selected ? theme.colours.accent : theme.colours.surface,
-                      borderColor: selected ? theme.colours.accent : theme.colours.border,
+                      backgroundColor: selected
+                        ? theme.colours.accent
+                        : theme.colours.surface,
+                      borderColor: selected
+                        ? theme.colours.accent
+                        : theme.colours.border,
                       borderWidth: 2,
                     }}
                   >
@@ -164,7 +199,9 @@ export default function SecondaryAccessibilityScreen() {
                       className="text-center font-semibold"
                       style={{
                         ...type(14),
-                        color: selected ? theme.colours.onAccent : theme.colours.text,
+                        color: selected
+                          ? theme.colours.onAccent
+                          : theme.colours.text,
                       }}
                     >
                       {label}
@@ -179,8 +216,8 @@ export default function SecondaryAccessibilityScreen() {
               style={{ backgroundColor: `${theme.colours.accent}14` }}
             >
               <Text style={{ ...type(14), color: theme.colours.text }}>
-                These settings are saved to your account, so they stay the same if you get a new
-                phone.
+                These settings are saved to your account, so they stay the same
+                if you get a new phone.
               </Text>
             </View>
           </>

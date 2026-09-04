@@ -7,14 +7,7 @@ const {
 
 const VOLUMES = new Set(["muted", "low", "medium", "loud"]);
 
-const BOOLEAN_SETTINGS = [
-  "largeText",
-  "largeButtons",
-  "highContrast",
-  "simpleNavigation",
-  "reminderVibration",
-  "voiceReminders",
-];
+const BOOLEAN_SETTINGS = ["reminderVibration", "voiceReminders"];
 
 function validateRegisterDevice(body) {
   const errors = {};

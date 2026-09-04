@@ -38,8 +38,14 @@ app.use((req, res, next) => {
   if (origin && env.allowedOrigins.includes(origin)) {
     res.set("access-control-allow-origin", origin);
     res.set("vary", "Origin");
-    res.set("access-control-allow-headers", "authorization, content-type, x-request-id");
-    res.set("access-control-allow-methods", "GET, POST, PATCH, DELETE, OPTIONS");
+    res.set(
+      "access-control-allow-headers",
+      "authorization, content-type, x-request-id",
+    );
+    res.set(
+      "access-control-allow-methods",
+      "GET, POST, PATCH, DELETE, OPTIONS",
+    );
     if (req.method === "OPTIONS") return res.status(204).end();
   }
   return next();

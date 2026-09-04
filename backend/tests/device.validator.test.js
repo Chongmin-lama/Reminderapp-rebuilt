@@ -29,17 +29,23 @@ test("a valid device registration is accepted", () => {
 test("an installation id must be a safe, non-trivial token", () => {
   for (const value of ["", "short", "../../etc/passwd", "has spaces", 12345]) {
     assert.throws(
-      () => validateRegisterDevice({ installationId: value, platform: "android" }),
-      (error) => error.fieldErrors.installationId === "Send a valid installation id.",
-      `${value} should be rejected`
+      () =>
+        validateRegisterDevice({ installationId: value, platform: "android" }),
+      (error) =>
+        error.fieldErrors.installationId === "Send a valid installation id.",
+      `${value} should be rejected`,
     );
   }
 });
 
 test("only android and ios are accepted platforms", () => {
   assert.throws(
-    () => validateRegisterDevice({ installationId: "inst-abc123def456", platform: "windows" }),
-    (error) => error.fieldErrors.platform === "Choose android or ios."
+    () =>
+      validateRegisterDevice({
+        installationId: "inst-abc123def456",
+        platform: "windows",
+      }),
+    (error) => error.fieldErrors.platform === "Choose android or ios.",
   );
 });
 
@@ -52,7 +58,8 @@ test("a malformed push token is rejected rather than stored", () => {
         platform: "ios",
         expoPushToken: "not-a-real-token",
       }),
-    (error) => error.fieldErrors.expoPushToken === "Send a valid Expo push token."
+    (error) =>
+      error.fieldErrors.expoPushToken === "Send a valid Expo push token.",
   );
 
   const ok = validateRegisterDevice({
@@ -74,17 +81,23 @@ test("every accessibility switch can be set", () => {
 
 test("a non-boolean switch value is rejected", () => {
   assert.throws(
-    () => validateAccessibilityUpdate({ largeText: "yes" }),
-    (error) => error.fieldErrors.largeText === "This setting must be true or false."
+    () => validateAccessibilityUpdate({ reminderVibration: "yes" }),
+    (error) =>
+      error.fieldErrors.reminderVibration ===
+      "This setting must be true or false.",
   );
 });
 
 test("reminder volume is limited to the four supported levels", () => {
-  assert.equal(validateAccessibilityUpdate({ reminderVolume: "loud" }).reminderVolume, "loud");
+  assert.equal(
+    validateAccessibilityUpdate({ reminderVolume: "loud" }).reminderVolume,
+    "loud",
+  );
 
   assert.throws(
     () => validateAccessibilityUpdate({ reminderVolume: "maximum" }),
-    (error) => error.fieldErrors.reminderVolume === "Choose muted, low, medium or loud."
+    (error) =>
+      error.fieldErrors.reminderVolume === "Choose muted, low, medium or loud.",
   );
 });
 
@@ -93,37 +106,35 @@ test("unknown settings are rejected rather than silently dropped", () => {
   // changing nothing.
   assert.throws(
     () => validateAccessibilityUpdate({ largeFont: true }),
-    (error) => error.fieldErrors.largeFont === "This field is not allowed."
+    (error) => error.fieldErrors.largeFont === "This field is not allowed.",
   );
 });
 
 test("an empty update is rejected", () => {
   assert.throws(
     () => validateAccessibilityUpdate({}),
-    (error) => error.fieldErrors.body === "Send at least one setting to change."
+    (error) =>
+      error.fieldErrors.body === "Send at least one setting to change.",
   );
 });
 
 test("several settings can be changed in one request", () => {
   const result = validateAccessibilityUpdate({
-    largeText: true,
-    highContrast: true,
+    reminderVibration: false,
+    voiceReminders: true,
     reminderVolume: "loud",
   });
 
-  assert.deepEqual(result, { largeText: true, highContrast: true, reminderVolume: "loud" });
+  assert.deepEqual(result, {
+    reminderVibration: false,
+    voiceReminders: true,
+    reminderVolume: "loud",
+  });
 });
 
 /* ------------------------------ defaults ----------------------------- */
 
 test("defaults are conservative: nothing is switched on without asking", () => {
-  // Turning large text or high contrast on for someone who did not request it
-  // would be as disruptive as ignoring the setting entirely.
-  assert.equal(ACCESSIBILITY_DEFAULTS.largeText, false);
-  assert.equal(ACCESSIBILITY_DEFAULTS.largeButtons, false);
-  assert.equal(ACCESSIBILITY_DEFAULTS.highContrast, false);
-  assert.equal(ACCESSIBILITY_DEFAULTS.simpleNavigation, false);
-
   // Vibration defaults ON: a reminder that cannot be heard should still be
   // felt, which is the safer default for the report's target users.
   assert.equal(ACCESSIBILITY_DEFAULTS.reminderVibration, true);
@@ -135,7 +146,7 @@ test("the default set covers every switch the client offers", () => {
     assert.notEqual(
       ACCESSIBILITY_DEFAULTS[field],
       undefined,
-      `${field} has no default, so it would arrive undefined on a new device`
+      `${field} has no default, so it would arrive undefined on a new device`,
     );
   }
 });

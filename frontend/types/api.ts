@@ -603,10 +603,6 @@ export type ReportResponse = { data: { report: Report } };
 export type ReminderVolume = "muted" | "low" | "medium" | "loud";
 
 export type AccessibilitySettings = {
-  largeText: boolean;
-  largeButtons: boolean;
-  highContrast: boolean;
-  simpleNavigation: boolean;
   reminderVibration: boolean;
   voiceReminders: boolean;
   reminderVolume: ReminderVolume;

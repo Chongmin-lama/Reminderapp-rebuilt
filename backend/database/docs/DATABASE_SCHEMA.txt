@@ -606,8 +606,6 @@ devices {
   lastSyncedAt: Date?,
 
   accessibility: {
-    largeText: Boolean,
-    highContrast: Boolean,
     reminderVibration: Boolean,
     voiceReminders: Boolean,
     reminderVolume: "muted" | "low" | "medium" | "loud"

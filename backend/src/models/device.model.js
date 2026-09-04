@@ -31,10 +31,6 @@ const deviceSchema = new mongoose.Schema(
     lastSyncedAt: { type: Date },
 
     accessibility: {
-      largeText: { type: Boolean, default: false },
-      largeButtons: { type: Boolean, default: false },
-      highContrast: { type: Boolean, default: false },
-      simpleNavigation: { type: Boolean, default: false },
       reminderVibration: { type: Boolean, default: true },
       voiceReminders: { type: Boolean, default: false },
       reminderVolume: {

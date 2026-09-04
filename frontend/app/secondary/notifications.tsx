@@ -1,12 +1,21 @@
 import { router } from "expo-router";
 import { useCallback } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/app-icon";
 import { EmptyState, ErrorState, LoadingState } from "@/components/data-states";
 import { SecondaryPageHeader } from "@/components/secondary-ui";
-import { listNotifications, markNotificationRead } from "@/services/api/notifications";
+import {
+  listNotifications,
+  markNotificationRead,
+} from "@/services/api/notifications";
 import { useApiResource } from "@/hooks/use-api-resource";
 import type { AppNotification } from "@/types/api";
 
@@ -23,15 +32,24 @@ function relativeDay(value: string) {
   const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000);
   if (days === 0) return "Today";
   if (days === 1) return "Yesterday";
-  return new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "long" });
+  return new Date(value).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "long",
+  });
 }
 
 function timeOfDay(value: string) {
-  return new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return new Date(value).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 export default function SecondaryNotificationsScreen() {
-  const loader = useCallback(async () => (await listNotifications({ limit: 30 })).data, []);
+  const loader = useCallback(
+    async () => (await listNotifications({ limit: 30 })).data,
+    [],
+  );
   const { data, isLoading, isRefreshing, error, reload, refresh, setData } =
     useApiResource(loader);
 
@@ -41,7 +59,9 @@ export default function SecondaryNotificationsScreen() {
         ...data,
         unreadCount: Math.max(0, data.unreadCount - 1),
         notifications: data.notifications.map((item) =>
-          item.id === notification.id ? { ...item, readAt: new Date().toISOString() } : item
+          item.id === notification.id
+            ? { ...item, readAt: new Date().toISOString() }
+            : item,
         ),
       });
       markNotificationRead(notification.id).catch(() => {});
@@ -56,18 +76,26 @@ export default function SecondaryNotificationsScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-brand-background" edges={["top", "left", "right"]}>
+    <SafeAreaView
+      className="flex-1 bg-brand-background"
+      edges={["top", "left", "right"]}
+    >
       <ScrollView
         contentContainerStyle={{ padding: 20, paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor="#123F4A" />
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={refresh}
+            tintColor="#123F4A"
+          />
         }
       >
         <SecondaryPageHeader
           eyebrow="MESSAGES"
           title="My messages"
           subtitle="Reminders and messages from the people who support you."
+          showBack
         />
 
         {isLoading ? (
@@ -92,17 +120,24 @@ export default function SecondaryNotificationsScreen() {
                 accessibilityLabel={`${notification.title}. ${notification.preview}`}
                 onPress={() => handleOpen(notification)}
                 className={`mb-3 rounded-2xl border-2 p-5 active:opacity-80 ${
-                  unread ? "border-brand-navy bg-white" : "border-slate-200 bg-white/70"
+                  unread
+                    ? "border-brand-navy bg-white"
+                    : "border-slate-200 bg-white/70"
                 }`}
               >
                 <View className="flex-row items-center gap-4">
                   <View className="h-14 w-14 items-center justify-center rounded-2xl bg-brand-aqua">
-                    <AppIcon name="notifications-outline" size={28} color="#123F4A" />
+                    <AppIcon
+                      name="notifications-outline"
+                      size={28}
+                      color="#123F4A"
+                    />
                   </View>
 
                   <View className="flex-1">
                     <Text className="text-base font-semibold text-[#4E5668]">
-                      {relativeDay(notification.createdAt)} · {timeOfDay(notification.createdAt)}
+                      {relativeDay(notification.createdAt)} ·{" "}
+                      {timeOfDay(notification.createdAt)}
                     </Text>
                     <Text className="mt-1 text-xl font-bold leading-7 text-brand-text">
                       {notification.title}
@@ -112,7 +147,9 @@ export default function SecondaryNotificationsScreen() {
                     </Text>
                   </View>
 
-                  {unread ? <View className="h-3.5 w-3.5 rounded-full bg-brand-navy" /> : null}
+                  {unread ? (
+                    <View className="h-3.5 w-3.5 rounded-full bg-brand-navy" />
+                  ) : null}
                 </View>
               </Pressable>
             );

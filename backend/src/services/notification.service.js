@@ -23,7 +23,9 @@ const MAX_DELIVERY_ATTEMPTS = 3;
 
 /** Maps a notification kind to the preference switch that governs it. */
 const PREFERENCE_FOR_KIND = Object.freeze({
+  task_reminder: "incompleteTasks",
   missed_task: "missedImportantTasks",
+  check_in_reminder: "incompleteTasks",
   task_due: "incompleteTasks",
   missed_check_in: "missedCheckIns",
   routine_pattern: "patternAlerts",
@@ -34,7 +36,8 @@ const PREFERENCE_FOR_KIND = Object.freeze({
 function isWithinQuietHours(preferences, minuteOfDay) {
   const quiet = preferences?.quietHours;
   if (!quiet?.enabled) return false;
-  if (quiet.startMinute === undefined || quiet.endMinute === undefined) return false;
+  if (quiet.startMinute === undefined || quiet.endMinute === undefined)
+    return false;
 
   // A window that wraps past midnight (e.g. 22:00 -> 07:00) is two ranges.
   if (quiet.startMinute <= quiet.endMinute) {
@@ -55,7 +58,9 @@ function resolveDelivery(recipient, kind, { now = new Date() } = {}) {
     const setting = preferences[preferenceKey];
     // dailySummary is an object with its own enabled flag.
     const enabled =
-      typeof setting === "object" && setting !== null ? setting.enabled : setting;
+      typeof setting === "object" && setting !== null
+        ? setting.enabled
+        : setting;
     if (enabled === false) return null;
   }
 
@@ -65,11 +70,16 @@ function resolveDelivery(recipient, kind, { now = new Date() } = {}) {
 
   const channelPreference = preferences.channel || "push";
   const timezone = recipient.profile?.timezone || "UTC";
-  const quiet = isWithinQuietHours(preferences, content.minuteOfDayInZone(now, timezone));
+  const quiet = isWithinQuietHours(
+    preferences,
+    content.minuteOfDayInZone(now, timezone),
+  );
 
   if (!quiet) {
-    if (channelPreference === "push" || channelPreference === "both") channels.push("push");
-    if (channelPreference === "email" || channelPreference === "both") channels.push("email");
+    if (channelPreference === "push" || channelPreference === "both")
+      channels.push("push");
+    if (channelPreference === "email" || channelPreference === "both")
+      channels.push("email");
   }
 
   return { channels, deferredForQuietHours: quiet };
@@ -96,7 +106,7 @@ async function createNotification({
   now = new Date(),
 }) {
   const recipient = await User.findById(recipientUserId).select(
-    "role status profile.fullName profile.timezone notificationPreferences"
+    "role status profile.fullName profile.timezone notificationPreferences",
   );
 
   if (!recipient || recipient.status !== "active") return null;
@@ -110,7 +120,7 @@ async function createNotification({
       hidePreviews: preferences.hidePrivateNotificationPreviews !== false,
       timezone: recipient.profile?.timezone || "UTC",
     }),
-    build.source || {}
+    build.source || {},
   );
 
   const deliveries = delivery.channels.map((channel) => ({
@@ -135,11 +145,18 @@ async function createNotification({
       expiresAt,
     });
 
-    return { notification, created: true, deferred: delivery.deferredForQuietHours };
+    return {
+      notification,
+      created: true,
+      deferred: delivery.deferredForQuietHours,
+    };
   } catch (error) {
     // The unique (recipientUserId, dedupeKey) index is the duplicate guard.
     if (error?.code === 11000) {
-      const existing = await Notification.findOne({ recipientUserId, dedupeKey });
+      const existing = await Notification.findOne({
+        recipientUserId,
+        dedupeKey,
+      });
       return { notification: existing, created: false, duplicate: true };
     }
     throw error;
@@ -152,10 +169,17 @@ async function createNotification({
  * The push transport is isolated behind `sendPush` so Expo can be swapped for
  * another provider, or stubbed in tests, without touching this logic.
  */
-async function processQueuedDeliveries({ limit = 50, now = new Date(), transports = {} } = {}) {
+async function processQueuedDeliveries({
+  limit = 50,
+  now = new Date(),
+  transports = {},
+} = {}) {
   const pending = await Notification.find({
     "deliveries.status": { $in: ["queued", "failed"] },
-    $or: [{ scheduledFor: { $lte: now } }, { scheduledFor: { $exists: false } }],
+    $or: [
+      { scheduledFor: { $lte: now } },
+      { scheduledFor: { $exists: false } },
+    ],
   })
     .sort({ createdAt: 1 })
     .limit(limit);
@@ -209,7 +233,9 @@ async function processQueuedDeliveries({ limit = 50, now = new Date(), transport
         sent += 1;
       } catch (error) {
         delivery.status = "failed";
-        delivery.failureCode = String(error?.code || error?.message || "send_failed").slice(0, 80);
+        delivery.failureCode = String(
+          error?.code || error?.message || "send_failed",
+        ).slice(0, 80);
         failed += 1;
       }
     }
@@ -220,14 +246,20 @@ async function processQueuedDeliveries({ limit = 50, now = new Date(), transport
   return { processed: pending.length, sent, failed, abandoned };
 }
 
-async function listForRecipient(recipientUserId, { limit = 30, offset = 0, unreadOnly = false }) {
+async function listForRecipient(
+  recipientUserId,
+  { limit = 30, offset = 0, unreadOnly = false },
+) {
   const query = { recipientUserId };
   if (unreadOnly) query.readAt = { $exists: false };
 
   const [notifications, total, unreadCount] = await Promise.all([
     Notification.find(query).sort({ createdAt: -1 }).skip(offset).limit(limit),
     Notification.countDocuments(query),
-    Notification.countDocuments({ recipientUserId, readAt: { $exists: false } }),
+    Notification.countDocuments({
+      recipientUserId,
+      readAt: { $exists: false },
+    }),
   ]);
 
   return {
@@ -244,7 +276,10 @@ function toNotificationView(notification) {
     title: notification.title,
     preview: notification.safePreview,
     relatedEntity: notification.relatedEntity?.id
-      ? { type: notification.relatedEntity.type, id: String(notification.relatedEntity.id) }
+      ? {
+          type: notification.relatedEntity.type,
+          id: String(notification.relatedEntity.id),
+        }
       : undefined,
     readAt: notification.readAt,
     createdAt: notification.createdAt,
@@ -262,14 +297,14 @@ async function markRead(notificationId, recipientUserId) {
   return Notification.findOneAndUpdate(
     { _id: notificationId, recipientUserId, readAt: { $exists: false } },
     { $set: { readAt: new Date() } },
-    { new: true }
+    { new: true },
   );
 }
 
 async function markAllRead(recipientUserId) {
   const result = await Notification.updateMany(
     { recipientUserId, readAt: { $exists: false } },
-    { $set: { readAt: new Date() } }
+    { $set: { readAt: new Date() } },
   );
   return { updated: result.modifiedCount };
 }

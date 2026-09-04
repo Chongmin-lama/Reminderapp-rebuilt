@@ -78,10 +78,6 @@ const PEOPLE = Object.freeze({
       missedAfterMinutes: 60,
       // Highest-need profile: the accessibility settings the report calls for.
       accessibility: {
-        largeText: true,
-        largeButtons: true,
-        highContrast: true,
-        simpleNavigation: true,
         reminderVibration: true,
         voiceReminders: true,
         reminderVolume: "loud",
@@ -99,7 +95,7 @@ const PEOPLE = Object.freeze({
       supporterKeys: [],
       checkInMinute: 540, // 09:00
       missedAfterMinutes: 90,
-      accessibility: { largeText: true, reminderVibration: true, reminderVolume: "medium" },
+      accessibility: { reminderVibration: true, reminderVolume: "medium" },
       reliability: 0.95,
     },
     {
@@ -113,7 +109,7 @@ const PEOPLE = Object.freeze({
       supporterKeys: [],
       checkInMinute: 450, // 07:30
       missedAfterMinutes: 45,
-      accessibility: { largeText: true, largeButtons: true, reminderVolume: "loud" },
+      accessibility: { reminderVolume: "loud" },
       // Deliberately declines in the most recent week so the baseline-deviation
       // rule fires and an Activity Alert is visible on the dashboard.
       reliability: 0.9,
@@ -146,7 +142,11 @@ const TASK_TEMPLATES = Object.freeze({
       startMinute: 600, // 10:00
       dueOffsetMinutes: 180,
       // Monday to Friday.
-      recurrence: { frequency: "weekly", interval: 1, weekdays: [1, 2, 3, 4, 5] },
+      recurrence: {
+        frequency: "weekly",
+        interval: 1,
+        weekdays: [1, 2, 3, 4, 5],
+      },
     },
     {
       title: "Take evening tablet",
@@ -225,12 +225,30 @@ const TASK_TEMPLATES = Object.freeze({
 
 /** Reflection notes, mixing private and shared to exercise the privacy rules. */
 const REFLECTIONS = Object.freeze([
-  { text: "Slept well. The garden is looking good this week.", visibility: "shared" },
-  { text: "Knee was sore today so I walked less than usual.", visibility: "shared" },
-  { text: "Feeling a bit lonely today. I did not want to say so on the phone.", visibility: "private" },
-  { text: "Maya called in the evening. That always helps.", visibility: "shared" },
-  { text: "Did not sleep much. I keep worrying about the clinic visit.", visibility: "private" },
-  { text: "Good day. Ate properly and finished everything.", visibility: "shared" },
+  {
+    text: "Slept well. The garden is looking good this week.",
+    visibility: "shared",
+  },
+  {
+    text: "Knee was sore today so I walked less than usual.",
+    visibility: "shared",
+  },
+  {
+    text: "Feeling a bit lonely today. I did not want to say so on the phone.",
+    visibility: "private",
+  },
+  {
+    text: "Maya called in the evening. That always helps.",
+    visibility: "shared",
+  },
+  {
+    text: "Did not sleep much. I keep worrying about the clinic visit.",
+    visibility: "private",
+  },
+  {
+    text: "Good day. Ate properly and finished everything.",
+    visibility: "shared",
+  },
 ]);
 
 const COMPLETION_NOTES = Object.freeze([

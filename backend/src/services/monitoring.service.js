@@ -10,6 +10,126 @@ const notificationService = require("./notification.service");
 const content = require("./notification-content.service");
 const recurrence = require("./recurrence.service");
 
+const REMINDER_LOOKAHEAD_MINUTES = 24 * 60;
+
+async function createTaskReminders({ now = new Date(), limit = 500 } = {}) {
+  const occurrences = await TaskOccurrence.find({
+    state: "scheduled",
+    remindersPaused: { $ne: true },
+    scheduledStartAt: {
+      $lte: new Date(now.getTime() + REMINDER_LOOKAHEAD_MINUTES * 60000),
+    },
+  })
+    .sort({ scheduledStartAt: 1 })
+    .limit(limit);
+
+  let created = 0;
+  for (const occurrence of occurrences) {
+    const task = await Task.findById(occurrence.taskId).select(
+      "title category reminderPolicy createdByUserId",
+    );
+    if (!task || task.reminderPolicy?.enabled === false) continue;
+
+    for (const rule of task.reminderPolicy?.rules || []) {
+      const reference =
+        rule.relativeTo === "due"
+          ? occurrence.dueAt
+          : occurrence.scheduledStartAt;
+      const triggerAt = new Date(
+        reference.getTime() - rule.offsetMinutes * 60000,
+      );
+      if (triggerAt > now || triggerAt < new Date(now.getTime() - 60000))
+        continue;
+
+      const caregiver = await User.findById(task.createdByUserId).select(
+        "profile.fullName",
+      );
+      const result = await notificationService.createNotification({
+        recipientUserId: occurrence.assignedToUserId,
+        actorUserId: task.createdByUserId,
+        relationshipId: occurrence.relationshipId,
+        kind: "task_reminder",
+        dedupeKey: `task_reminder:${occurrence._id}:${rule.ruleId}`,
+        relatedEntity: { type: "task_occurrence", id: occurrence._id },
+        build: ({ hidePreviews, timezone }) =>
+          content.taskReminder({
+            caregiverName: caregiver?.profile?.fullName,
+            taskTitle: task.title,
+            category: task.category,
+            dueAt: occurrence.dueAt,
+            timezone: timezone || "UTC",
+            hidePreviews,
+          }),
+        scheduledFor: triggerAt,
+        now,
+      });
+      if (result?.created) created += 1;
+    }
+  }
+
+  return { examined: occurrences.length, created };
+}
+
+async function createCheckInReminders({ now = new Date() } = {}) {
+  const schedules = await CheckInSchedule.find({ enabled: true });
+  let created = 0;
+
+  for (const schedule of schedules) {
+    const localDate = recurrence.currentLocalDate(schedule.timezone, now);
+    if (
+      schedule.weekdays?.length &&
+      !schedule.weekdays.includes(recurrence.isoWeekday(localDate))
+    )
+      continue;
+
+    const scheduledFor = recurrence.localTimeToUtc(
+      localDate,
+      schedule.timeMinute,
+      schedule.timezone,
+    );
+    const triggerAt = new Date(
+      scheduledFor.getTime() - schedule.reminderLeadMinutes * 60000,
+    );
+    if (triggerAt > now || triggerAt < new Date(now.getTime() - 60000))
+      continue;
+
+    const checkIn = await CheckIn.findOne({
+      secondaryUserId: schedule.secondaryUserId,
+      localDate,
+    });
+    if (!checkIn || checkIn.state !== "scheduled") continue;
+
+    const relationship = await CareRelationship.findOne({
+      secondaryUserId: schedule.secondaryUserId,
+      _id: schedule.managedByRelationshipId,
+      status: "active",
+    });
+    if (!relationship) continue;
+
+    const caregiver = await User.findById(relationship.primaryUserId).select(
+      "profile.fullName",
+    );
+    const result = await notificationService.createNotification({
+      recipientUserId: schedule.secondaryUserId,
+      actorUserId: relationship.primaryUserId,
+      relationshipId: relationship._id,
+      kind: "check_in_reminder",
+      dedupeKey: `check_in_reminder:${checkIn._id}`,
+      relatedEntity: { type: "check_in", id: checkIn._id },
+      build: ({ hidePreviews }) =>
+        content.checkInReminder({
+          caregiverName: caregiver?.profile?.fullName,
+          hidePreviews,
+        }),
+      scheduledFor: triggerAt,
+      now,
+    });
+    if (result?.created) created += 1;
+  }
+
+  return { schedulesChecked: schedules.length, created };
+}
+
 /**
  * Background monitoring.
  *
@@ -49,9 +169,11 @@ async function materialiseDueCheckIns({ now = new Date() } = {}) {
     const scheduledFor = recurrence.localTimeToUtc(
       localDate,
       schedule.timeMinute,
-      schedule.timezone
+      schedule.timezone,
     );
-    const dueAt = new Date(scheduledFor.getTime() + schedule.missedAfterMinutes * 60 * 1000);
+    const dueAt = new Date(
+      scheduledFor.getTime() + schedule.missedAfterMinutes * 60 * 1000,
+    );
 
     const result = await CheckIn.updateOne(
       { secondaryUserId: schedule.secondaryUserId, localDate },
@@ -69,7 +191,7 @@ async function materialiseDueCheckIns({ now = new Date() } = {}) {
           updatedAt: now,
         },
       },
-      { upsert: true, timestamps: false }
+      { upsert: true, timestamps: false },
     );
 
     created += result.upsertedCount || 0;
@@ -106,7 +228,7 @@ async function detectMissedCheckIns({ now = new Date(), limit = 200 } = {}) {
     const updated = await CheckIn.findOneAndUpdate(
       { _id: checkIn._id, state: "scheduled" },
       { $set: { state: "missed" } },
-      { new: true }
+      { new: true },
     );
 
     if (!updated) continue;
@@ -115,7 +237,9 @@ async function detectMissedCheckIns({ now = new Date(), limit = 200 } = {}) {
     const schedule = await CheckInSchedule.findById(checkIn.scheduleId);
     if (!schedule?.missedAlertEnabled) continue;
 
-    const secondaryUser = await User.findById(checkIn.secondaryUserId).select("profile.fullName");
+    const secondaryUser = await User.findById(checkIn.secondaryUserId).select(
+      "profile.fullName",
+    );
 
     const relationships = await CareRelationship.find({
       secondaryUserId: checkIn.secondaryUserId,
@@ -183,18 +307,20 @@ async function detectMissedTasks({ now = new Date(), limit = 300 } = {}) {
 
   for (const occurrence of candidates) {
     const task = await Task.findById(occurrence.taskId).select(
-      "title category reminderPolicy assignedToUserId"
+      "title category reminderPolicy assignedToUserId",
     );
     if (!task) continue;
 
     const graceMinutes = task.reminderPolicy?.missedAlert?.delayMinutes ?? 30;
-    const missedAfter = new Date(occurrence.dueAt.getTime() + graceMinutes * 60 * 1000);
+    const missedAfter = new Date(
+      occurrence.dueAt.getTime() + graceMinutes * 60 * 1000,
+    );
     if (now < missedAfter) continue;
 
     const updated = await TaskOccurrence.findOneAndUpdate(
       { _id: occurrence._id, state: "scheduled" },
       { $set: { state: "missed", missedAt: now } },
-      { new: true }
+      { new: true },
     );
 
     if (!updated) continue;
@@ -202,9 +328,9 @@ async function detectMissedTasks({ now = new Date(), limit = 300 } = {}) {
 
     if (task.reminderPolicy?.missedAlert?.enabled === false) continue;
 
-    const secondaryUser = await User.findById(occurrence.assignedToUserId).select(
-      "profile.fullName"
-    );
+    const secondaryUser = await User.findById(
+      occurrence.assignedToUserId,
+    ).select("profile.fullName");
 
     const relationships = await CareRelationship.find({
       secondaryUserId: occurrence.assignedToUserId,
@@ -256,7 +382,12 @@ async function detectMissedTasks({ now = new Date(), limit = 300 } = {}) {
 const RULES = Object.freeze({
   repeatedMissedCheckIns: { windowDays: 7, threshold: 3 },
   repeatedMissedTasks: { windowDays: 7, threshold: 4 },
-  missedRateAboveBaseline: { windowDays: 7, baselineDays: 28, multiplier: 2, minimumObserved: 3 },
+  missedRateAboveBaseline: {
+    windowDays: 7,
+    baselineDays: 28,
+    multiplier: 2,
+    minimumObserved: 3,
+  },
 });
 
 async function evaluateActivityPatterns({ now = new Date() } = {}) {
@@ -276,7 +407,7 @@ async function evaluateActivityPatterns({ now = new Date() } = {}) {
     /* Rule 1: repeated missed check-ins in the recent window. */
     const checkInWindowStart = recurrence.addLocalDays(
       today,
-      -(RULES.repeatedMissedCheckIns.windowDays - 1)
+      -(RULES.repeatedMissedCheckIns.windowDays - 1),
     );
     const missedCheckIns = await CheckIn.countDocuments({
       secondaryUserId: relationship.secondaryUserId,
@@ -300,7 +431,7 @@ async function evaluateActivityPatterns({ now = new Date() } = {}) {
     /* Rule 2: repeated missed tasks in the recent window. */
     const taskWindowStart = recurrence.addLocalDays(
       today,
-      -(RULES.repeatedMissedTasks.windowDays - 1)
+      -(RULES.repeatedMissedTasks.windowDays - 1),
     );
     const missedTasks = await TaskOccurrence.countDocuments({
       assignedToUserId: relationship.secondaryUserId,
@@ -327,7 +458,8 @@ async function evaluateActivityPatterns({ now = new Date() } = {}) {
       rate.recentTotal > 0 &&
       rate.recentMissed >= RULES.missedRateAboveBaseline.minimumObserved &&
       rate.baselineTotal >= 7 &&
-      rate.recentRate >= rate.baselineRate * RULES.missedRateAboveBaseline.multiplier &&
+      rate.recentRate >=
+        rate.baselineRate * RULES.missedRateAboveBaseline.multiplier &&
       rate.baselineRate > 0
     ) {
       alerts.push({
@@ -335,12 +467,16 @@ async function evaluateActivityPatterns({ now = new Date() } = {}) {
         evidence: {
           windowDays: RULES.missedRateAboveBaseline.windowDays,
           observed: rate.recentMissed,
-          threshold: Math.ceil(rate.baselineRate * RULES.missedRateAboveBaseline.multiplier * rate.recentTotal),
+          threshold: Math.ceil(
+            rate.baselineRate *
+              RULES.missedRateAboveBaseline.multiplier *
+              rate.recentTotal,
+          ),
           baselineRate: Number(rate.baselineRate.toFixed(3)),
           observedRate: Number(rate.recentRate.toFixed(3)),
         },
         summary: `Missed tasks are higher than usual this week (${Math.round(
-          rate.recentRate * 100
+          rate.recentRate * 100,
         )}% compared with a usual ${Math.round(rate.baselineRate * 100)}%).`,
         windowStartLocalDate: recurrence.addLocalDays(today, -6),
       });
@@ -370,9 +506,9 @@ async function evaluateActivityPatterns({ now = new Date() } = {}) {
 
       raised += 1;
 
-      const secondaryUser = await User.findById(relationship.secondaryUserId).select(
-        "profile.fullName"
-      );
+      const secondaryUser = await User.findById(
+        relationship.secondaryUserId,
+      ).select("profile.fullName");
 
       await notificationService.createNotification({
         recipientUserId: relationship.primaryUserId,
@@ -398,31 +534,35 @@ async function evaluateActivityPatterns({ now = new Date() } = {}) {
 /** Recent vs. baseline miss rates for one person, using their own history. */
 async function computeMissRates(secondaryUserId, today) {
   const recentStart = recurrence.addLocalDays(today, -6);
-  const baselineStart = recurrence.addLocalDays(today, -(RULES.missedRateAboveBaseline.baselineDays - 1));
+  const baselineStart = recurrence.addLocalDays(
+    today,
+    -(RULES.missedRateAboveBaseline.baselineDays - 1),
+  );
   const baselineEnd = recurrence.addLocalDays(recentStart, -1);
 
-  const [recentTotal, recentMissed, baselineTotal, baselineMissed] = await Promise.all([
-    TaskOccurrence.countDocuments({
-      assignedToUserId: secondaryUserId,
-      localDate: { $gte: recentStart, $lte: today },
-      state: { $in: ["completed", "unable", "missed"] },
-    }),
-    TaskOccurrence.countDocuments({
-      assignedToUserId: secondaryUserId,
-      localDate: { $gte: recentStart, $lte: today },
-      state: "missed",
-    }),
-    TaskOccurrence.countDocuments({
-      assignedToUserId: secondaryUserId,
-      localDate: { $gte: baselineStart, $lte: baselineEnd },
-      state: { $in: ["completed", "unable", "missed"] },
-    }),
-    TaskOccurrence.countDocuments({
-      assignedToUserId: secondaryUserId,
-      localDate: { $gte: baselineStart, $lte: baselineEnd },
-      state: "missed",
-    }),
-  ]);
+  const [recentTotal, recentMissed, baselineTotal, baselineMissed] =
+    await Promise.all([
+      TaskOccurrence.countDocuments({
+        assignedToUserId: secondaryUserId,
+        localDate: { $gte: recentStart, $lte: today },
+        state: { $in: ["completed", "unable", "missed"] },
+      }),
+      TaskOccurrence.countDocuments({
+        assignedToUserId: secondaryUserId,
+        localDate: { $gte: recentStart, $lte: today },
+        state: "missed",
+      }),
+      TaskOccurrence.countDocuments({
+        assignedToUserId: secondaryUserId,
+        localDate: { $gte: baselineStart, $lte: baselineEnd },
+        state: { $in: ["completed", "unable", "missed"] },
+      }),
+      TaskOccurrence.countDocuments({
+        assignedToUserId: secondaryUserId,
+        localDate: { $gte: baselineStart, $lte: baselineEnd },
+        state: "missed",
+      }),
+    ]);
 
   return {
     recentTotal,
@@ -436,6 +576,8 @@ async function computeMissRates(secondaryUserId, today) {
 
 module.exports = {
   materialiseDueCheckIns,
+  createTaskReminders,
+  createCheckInReminders,
   detectMissedCheckIns,
   detectMissedTasks,
   evaluateActivityPatterns,

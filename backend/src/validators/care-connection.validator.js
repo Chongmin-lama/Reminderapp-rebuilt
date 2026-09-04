@@ -27,10 +27,6 @@ const PERMISSION_KEYS = new Set([
 ]);
 
 const ACCESSIBILITY_KEYS = new Set([
-  "largeText",
-  "largeButtons",
-  "highContrast",
-  "simpleNavigation",
   "reminderVibration",
   "voiceReminders",
   "reminderVolume",
@@ -53,7 +49,11 @@ function validateBooleanMap(value, allowedKeys, errors, prefix) {
 
     if (key === "reminderVolume") {
       if (!REMINDER_VOLUMES.has(entry)) {
-        addError(errors, `${prefix}.${key}`, "Choose muted, low, medium or loud.");
+        addError(
+          errors,
+          `${prefix}.${key}`,
+          "Choose muted, low, medium or loud.",
+        );
       } else {
         result[key] = entry;
       }
@@ -61,7 +61,11 @@ function validateBooleanMap(value, allowedKeys, errors, prefix) {
     }
 
     if (typeof entry !== "boolean") {
-      addError(errors, `${prefix}.${key}`, "This setting must be true or false.");
+      addError(
+        errors,
+        `${prefix}.${key}`,
+        "This setting must be true or false.",
+      );
       continue;
     }
     result[key] = entry;
@@ -72,7 +76,11 @@ function validateBooleanMap(value, allowedKeys, errors, prefix) {
 
 function validateRelationshipLabel(value, errors) {
   if (typeof value !== "string" || !value.trim()) {
-    addError(errors, "relationshipLabel", "Say how you are related, for example Mother or Client.");
+    addError(
+      errors,
+      "relationshipLabel",
+      "Say how you are related, for example Mother or Client.",
+    );
     return undefined;
   }
   const trimmed = value.trim();
@@ -109,18 +117,21 @@ function validateCreateSecondaryUser(body, defaultTimezone) {
       "permissions",
       "accessibility",
     ]),
-    errors
+    errors,
   );
 
   const fullName = normalizeFullName(body.fullName, errors);
-  const relationshipLabel = validateRelationshipLabel(body.relationshipLabel, errors);
+  const relationshipLabel = validateRelationshipLabel(
+    body.relationshipLabel,
+    errors,
+  );
   const phone = normalizePhone(body.phone, errors, { required: false });
   const dateOfBirth = normalizeDateOfBirth(body.dateOfBirth, errors);
   const username = normalizeUsername(body.username, errors, { required: true });
   const temporaryPassword = validatePassword(
     body.temporaryPassword,
     errors,
-    "temporaryPassword"
+    "temporaryPassword",
   );
   const timezone = normalizeTimezone(body.timezone, errors, defaultTimezone);
 
@@ -131,13 +142,22 @@ function validateCreateSecondaryUser(body, defaultTimezone) {
     } else {
       rejectUnknownKeys(
         body.checkIn,
-        new Set(["timeMinute", "reminderLeadMinutes", "missedAfterMinutes", "missedAlertEnabled"]),
+        new Set([
+          "timeMinute",
+          "reminderLeadMinutes",
+          "missedAfterMinutes",
+          "missedAlertEnabled",
+        ]),
         errors,
-        "checkIn"
+        "checkIn",
       );
 
       checkIn = {
-        timeMinute: validateMinute(body.checkIn.timeMinute, "checkIn.timeMinute", errors),
+        timeMinute: validateMinute(
+          body.checkIn.timeMinute,
+          "checkIn.timeMinute",
+          errors,
+        ),
         reminderLeadMinutes: body.checkIn.reminderLeadMinutes,
         missedAfterMinutes: body.checkIn.missedAfterMinutes,
         missedAlertEnabled: body.checkIn.missedAlertEnabled,
@@ -150,7 +170,11 @@ function validateCreateSecondaryUser(body, defaultTimezone) {
         const value = checkIn[field];
         if (value === undefined) continue;
         if (!Number.isInteger(value) || value < min || value > max) {
-          addError(errors, `checkIn.${field}`, `Enter a whole number between ${min} and ${max}.`);
+          addError(
+            errors,
+            `checkIn.${field}`,
+            `Enter a whole number between ${min} and ${max}.`,
+          );
         }
       }
 
@@ -158,17 +182,26 @@ function validateCreateSecondaryUser(body, defaultTimezone) {
         checkIn.missedAlertEnabled !== undefined &&
         typeof checkIn.missedAlertEnabled !== "boolean"
       ) {
-        addError(errors, "checkIn.missedAlertEnabled", "This setting must be true or false.");
+        addError(
+          errors,
+          "checkIn.missedAlertEnabled",
+          "This setting must be true or false.",
+        );
       }
     }
   }
 
-  const permissions = validateBooleanMap(body.permissions, PERMISSION_KEYS, errors, "permissions");
+  const permissions = validateBooleanMap(
+    body.permissions,
+    PERMISSION_KEYS,
+    errors,
+    "permissions",
+  );
   const accessibility = validateBooleanMap(
     body.accessibility,
     ACCESSIBILITY_KEYS,
     errors,
-    "accessibility"
+    "accessibility",
   );
 
   throwIfErrors(errors);
@@ -197,7 +230,12 @@ function validateUpdatePermissions(body) {
   requirePlainBody(body);
   rejectUnknownKeys(body, new Set(["permissions"]), errors);
 
-  const permissions = validateBooleanMap(body.permissions, PERMISSION_KEYS, errors, "permissions");
+  const permissions = validateBooleanMap(
+    body.permissions,
+    PERMISSION_KEYS,
+    errors,
+    "permissions",
+  );
 
   if (!permissions) {
     addError(errors, "permissions", "Send at least one permission to change.");

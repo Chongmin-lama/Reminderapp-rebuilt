@@ -1,11 +1,20 @@
 import { router } from "expo-router";
 import { useCallback } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/app-icon";
 import { ErrorState, LoadingState } from "@/components/data-states";
-import { LargeActionButton, SecondaryPageHeader } from "@/components/secondary-ui";
+import {
+  LargeActionButton,
+  SecondaryPageHeader,
+} from "@/components/secondary-ui";
 import { fetchSecondaryHome } from "@/services/api/dashboard";
 import {
   useAccessibility,
@@ -31,13 +40,20 @@ function greeting() {
 
 function todayHeading() {
   return new Date()
-    .toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })
+    .toLocaleDateString(undefined, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    })
     .toUpperCase();
 }
 
 function localTime(value?: string) {
   if (!value) return "";
-  return new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return new Date(value).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 export default function SecondaryHomeScreen() {
@@ -45,7 +61,8 @@ export default function SecondaryHomeScreen() {
   const type = useScaledType();
 
   const loader = useCallback(async () => (await fetchSecondaryHome()).data, []);
-  const { data, isLoading, isRefreshing, error, reload, refresh } = useApiResource(loader);
+  const { data, isLoading, isRefreshing, error, reload, refresh } =
+    useApiResource(loader);
 
   const firstName = data?.fullName?.split(" ")[0] || "there";
   const tasks = data?.tasks;
@@ -93,7 +110,9 @@ export default function SecondaryHomeScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Next task: ${tasks.nextUp.title}, due ${localTime(tasks.nextUp.dueAt)}`}
-                onPress={() => router.push(`/secondary/task/${tasks.nextUp?.id}` as never)}
+                onPress={() =>
+                  router.push(`/secondary/task/${tasks.nextUp?.id}` as never)
+                }
                 className="mb-4 rounded-3xl p-6 active:opacity-85"
                 style={{ backgroundColor: theme.colours.accent }}
               >
@@ -109,7 +128,10 @@ export default function SecondaryHomeScreen() {
                 >
                   {tasks.nextUp.title}
                 </Text>
-                <Text className="mt-1" style={{ ...type(17), color: `${theme.colours.onAccent}E6` }}>
+                <Text
+                  className="mt-1"
+                  style={{ ...type(17), color: `${theme.colours.onAccent}E6` }}
+                >
                   By {localTime(tasks.nextUp.dueAt)}
                 </Text>
 
@@ -146,6 +168,63 @@ export default function SecondaryHomeScreen() {
               </View>
             )}
 
+            {tasks?.topTasks?.length ? (
+              <View className="mb-4">
+                <View className="mb-2 flex-row items-center justify-between">
+                  <Text
+                    className="font-bold"
+                    style={{ ...type(19), color: theme.colours.text }}
+                  >
+                    Up next
+                  </Text>
+                  <Text style={{ ...type(14), color: theme.colours.mutedText }}>
+                    {Math.min(tasks.topTasks.length, 3)} of {tasks.total} tasks
+                  </Text>
+                </View>
+                {tasks.topTasks.map((task) => (
+                  <Pressable
+                    key={task.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${task.title || "Task"}, due ${localTime(task.dueAt)}`}
+                    onPress={() =>
+                      router.push(`/secondary/task/${task.id}` as never)
+                    }
+                    className="mb-2 flex-row items-center rounded-2xl border p-4 active:opacity-75"
+                    style={{
+                      backgroundColor: theme.colours.surface,
+                      borderColor: theme.colours.border,
+                    }}
+                  >
+                    <AppIcon
+                      name="checkmark-circle"
+                      size={Math.round(28 * theme.scale)}
+                      color={theme.colours.accent}
+                    />
+                    <View className="ml-3 flex-1">
+                      <Text
+                        className="font-bold"
+                        style={{ ...type(17), color: theme.colours.text }}
+                      >
+                        {task.title || "Task"}
+                      </Text>
+                      <Text
+                        style={{ ...type(14), color: theme.colours.mutedText }}
+                      >
+                        {task.snoozedUntil
+                          ? `Reminder at ${localTime(task.snoozedUntil)}`
+                          : `Due by ${localTime(task.dueAt)}`}
+                      </Text>
+                    </View>
+                    <AppIcon
+                      name="chevron-forward"
+                      size={Math.round(22 * theme.scale)}
+                      color={theme.colours.text}
+                    />
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+
             {/* Check-in: either the prompt or the confirmation, never both. */}
             {checkIn?.done ? (
               <View
@@ -162,11 +241,18 @@ export default function SecondaryHomeScreen() {
                   color={theme.colours.success}
                 />
                 <View className="flex-1">
-                  <Text className="font-bold" style={{ ...type(18), color: theme.colours.text }}>
+                  <Text
+                    className="font-bold"
+                    style={{ ...type(18), color: theme.colours.text }}
+                  >
                     You checked in today
                   </Text>
-                  <Text className="mt-0.5" style={{ ...type(15), color: theme.colours.mutedText }}>
-                    Thank you. You can change your answers if you want.
+                  <Text
+                    className="mt-0.5"
+                    style={{ ...type(15), color: theme.colours.mutedText }}
+                  >
+                    {checkIn.currentStreakDays} day
+                    {checkIn.currentStreakDays === 1 ? "" : "s"} streak
                   </Text>
                 </View>
               </View>
@@ -189,8 +275,13 @@ export default function SecondaryHomeScreen() {
                 borderWidth: 1,
               }}
             >
-              <Text style={{ ...type(17), color: theme.colours.text }}>Today so far</Text>
-              <Text className="font-bold" style={{ ...type(20), color: theme.colours.accent }}>
+              <Text style={{ ...type(17), color: theme.colours.text }}>
+                Today so far
+              </Text>
+              <Text
+                className="font-bold"
+                style={{ ...type(20), color: theme.colours.accent }}
+              >
                 {tasks?.completed ?? 0} of {tasks?.total ?? 0} done
               </Text>
             </View>

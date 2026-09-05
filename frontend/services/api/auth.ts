@@ -5,6 +5,8 @@ import type {
   CurrentUserResponse,
   LoginAdminInput,
   LoginAdminResponse,
+  LoginInput,
+  LoginResponse,
   LoginPrimaryInput,
   LoginPrimaryResponse,
   LoginSecondaryInput,
@@ -53,6 +55,14 @@ export async function registerPrimary(input: RegisterPrimaryInput) {
 
 export async function loginPrimary(input: LoginPrimaryInput) {
   return requestJson<LoginPrimaryResponse>("/api/v1/auth/primary/login", {
+    method: "POST",
+    authenticated: false,
+    body: JSON.stringify(input),
+  });
+}
+
+export async function login(input: LoginInput) {
+  return requestJson<LoginResponse>("/api/v1/auth/login", {
     method: "POST",
     authenticated: false,
     body: JSON.stringify(input),

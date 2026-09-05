@@ -68,17 +68,25 @@ function validateRecurrence(value, errors) {
       "monthOverflowPolicy",
     ]),
     errors,
-    "schedule.recurrence"
+    "schedule.recurrence",
   );
 
   const frequency = value.frequency || "none";
   if (!FREQUENCIES.has(frequency)) {
-    addError(errors, "schedule.recurrence.frequency", "Choose once, daily, weekly or monthly.");
+    addError(
+      errors,
+      "schedule.recurrence.frequency",
+      "Choose once, daily, weekly or monthly.",
+    );
   }
 
   const interval = value.interval === undefined ? 1 : value.interval;
   if (!Number.isInteger(interval) || interval < 1 || interval > 52) {
-    addError(errors, "schedule.recurrence.interval", "Enter a whole number between 1 and 52.");
+    addError(
+      errors,
+      "schedule.recurrence.interval",
+      "Enter a whole number between 1 and 52.",
+    );
   }
 
   let weekdays;
@@ -86,12 +94,14 @@ function validateRecurrence(value, errors) {
     if (
       !Array.isArray(value.weekdays) ||
       !value.weekdays.length ||
-      !value.weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7)
+      !value.weekdays.every(
+        (day) => Number.isInteger(day) && day >= 1 && day <= 7,
+      )
     ) {
       addError(
         errors,
         "schedule.recurrence.weekdays",
-        "Choose at least one weekday (1 = Monday to 7 = Sunday)."
+        "Choose at least one weekday (1 = Monday to 7 = Sunday).",
       );
     } else {
       weekdays = [...new Set(value.weekdays)].sort((a, b) => a - b);
@@ -108,12 +118,14 @@ function validateRecurrence(value, errors) {
     if (
       !Array.isArray(value.monthDays) ||
       !value.monthDays.length ||
-      !value.monthDays.every((day) => Number.isInteger(day) && day >= 1 && day <= 31)
+      !value.monthDays.every(
+        (day) => Number.isInteger(day) && day >= 1 && day <= 31,
+      )
     ) {
       addError(
         errors,
         "schedule.recurrence.monthDays",
-        "Choose at least one day of the month between 1 and 31."
+        "Choose at least one day of the month between 1 and 31.",
       );
     } else {
       monthDays = [...new Set(value.monthDays)].sort((a, b) => a - b);
@@ -124,21 +136,32 @@ function validateRecurrence(value, errors) {
     value.untilLocalDate,
     "schedule.recurrence.untilLocalDate",
     errors,
-    { required: false }
+    { required: false },
   );
 
   let occurrenceCount;
   if (value.occurrenceCount !== undefined) {
     if (!Number.isInteger(value.occurrenceCount) || value.occurrenceCount < 1) {
-      addError(errors, "schedule.recurrence.occurrenceCount", "Enter a whole number of 1 or more.");
+      addError(
+        errors,
+        "schedule.recurrence.occurrenceCount",
+        "Enter a whole number of 1 or more.",
+      );
     } else {
       occurrenceCount = value.occurrenceCount;
     }
   }
 
   const monthOverflowPolicy = value.monthOverflowPolicy;
-  if (monthOverflowPolicy !== undefined && !["skip", "last_day"].includes(monthOverflowPolicy)) {
-    addError(errors, "schedule.recurrence.monthOverflowPolicy", "Choose skip or last_day.");
+  if (
+    monthOverflowPolicy !== undefined &&
+    !["skip", "last_day"].includes(monthOverflowPolicy)
+  ) {
+    addError(
+      errors,
+      "schedule.recurrence.monthOverflowPolicy",
+      "Choose skip or last_day.",
+    );
   }
 
   return {
@@ -168,10 +191,14 @@ function validateCreateTask(body, defaultTimezone) {
       "requireCompletionImage",
       "reminderPolicy",
     ]),
-    errors
+    errors,
   );
 
-  const assignedToUserId = validateObjectId(body.assignedToUserId, "assignedToUserId", errors);
+  const assignedToUserId = validateObjectId(
+    body.assignedToUserId,
+    "assignedToUserId",
+    errors,
+  );
 
   const title = typeof body.title === "string" ? body.title.trim() : "";
   if (!title || title.length > 120) {
@@ -179,14 +206,21 @@ function validateCreateTask(body, defaultTimezone) {
   }
 
   if (body.description !== undefined) {
-    if (typeof body.description !== "string" || body.description.length > 1000) {
+    if (
+      typeof body.description !== "string" ||
+      body.description.length > 1000
+    ) {
       addError(errors, "description", "Use 1000 characters or fewer.");
     }
   }
 
   const category = body.category === undefined ? "general" : body.category;
   if (!CATEGORY_SET.has(category)) {
-    addError(errors, "category", `Choose one of: ${[...CATEGORY_SET].join(", ")}.`);
+    addError(
+      errors,
+      "category",
+      `Choose one of: ${[...CATEGORY_SET].join(", ")}.`,
+    );
   }
 
   const priority = body.priority === undefined ? "normal" : body.priority;
@@ -208,35 +242,56 @@ function validateCreateTask(body, defaultTimezone) {
         "recurrence",
       ]),
       errors,
-      "schedule"
+      "schedule",
     );
 
     const dueOffsetMinutes =
-      body.schedule.dueOffsetMinutes === undefined ? 0 : body.schedule.dueOffsetMinutes;
-    if (!Number.isInteger(dueOffsetMinutes) || dueOffsetMinutes < 0 || dueOffsetMinutes > 1439) {
+      body.schedule.dueOffsetMinutes === undefined
+        ? 0
+        : body.schedule.dueOffsetMinutes;
+    if (
+      !Number.isInteger(dueOffsetMinutes) ||
+      dueOffsetMinutes < 0 ||
+      dueOffsetMinutes > 1439
+    ) {
       addError(
         errors,
         "schedule.dueOffsetMinutes",
-        "Enter a whole number of minutes between 0 and 1439."
+        "Enter a whole number of minutes between 0 and 1439.",
       );
     }
 
     schedule = {
-      timezone: normalizeTimezone(body.schedule.timezone, errors, defaultTimezone),
+      timezone: normalizeTimezone(
+        body.schedule.timezone,
+        errors,
+        defaultTimezone,
+      ),
       startLocalDate: validateLocalDate(
         body.schedule.startLocalDate,
         "schedule.startLocalDate",
-        errors
+        errors,
       ),
-      startMinute: validateMinute(body.schedule.startMinute, "schedule.startMinute", errors),
+      startMinute: validateMinute(
+        body.schedule.startMinute,
+        "schedule.startMinute",
+        errors,
+      ),
       dueOffsetMinutes,
       revision: 1,
       recurrence: validateRecurrence(body.schedule.recurrence, errors),
     };
   }
 
-  if (body.requireCompletionImage !== undefined && typeof body.requireCompletionImage !== "boolean") {
-    addError(errors, "requireCompletionImage", "This setting must be true or false.");
+  if (
+    body.requireCompletionImage !== undefined &&
+    typeof body.requireCompletionImage !== "boolean"
+  ) {
+    addError(
+      errors,
+      "requireCompletionImage",
+      "This setting must be true or false.",
+    );
   }
 
   throwIfErrors(errors);
@@ -253,6 +308,16 @@ function validateCreateTask(body, defaultTimezone) {
   };
 }
 
+function validateUpdateTask(body, defaultTimezone) {
+  requirePlainBody(body);
+  const input = validateCreateTask(
+    { ...body, assignedToUserId: "000000000000000000000000" },
+    defaultTimezone,
+  );
+  delete input.assignedToUserId;
+  return input;
+}
+
 /**
  * Completion input. `outcome` distinguishes "done" from "could not do it",
  * because an honest "unable to complete" is useful care information and must
@@ -264,8 +329,15 @@ function validateCompleteOccurrence(body) {
 
   rejectUnknownKeys(
     body,
-    new Set(["outcome", "note", "imageAssetId", "clientMutationId", "clientRecordedAt", "sourceDeviceId"]),
-    errors
+    new Set([
+      "outcome",
+      "note",
+      "imageAssetId",
+      "clientMutationId",
+      "clientRecordedAt",
+      "sourceDeviceId",
+    ]),
+    errors,
   );
 
   if (!["completed", "unable"].includes(body.outcome)) {
@@ -278,12 +350,22 @@ function validateCompleteOccurrence(body) {
     }
   }
 
-  const imageAssetId = validateObjectId(body.imageAssetId, "imageAssetId", errors, {
-    required: false,
-  });
-  const sourceDeviceId = validateObjectId(body.sourceDeviceId, "sourceDeviceId", errors, {
-    required: false,
-  });
+  const imageAssetId = validateObjectId(
+    body.imageAssetId,
+    "imageAssetId",
+    errors,
+    {
+      required: false,
+    },
+  );
+  const sourceDeviceId = validateObjectId(
+    body.sourceDeviceId,
+    "sourceDeviceId",
+    errors,
+    {
+      required: false,
+    },
+  );
 
   if (body.clientMutationId !== undefined) {
     if (
@@ -323,7 +405,11 @@ function validateSnooze(body) {
 
   const minutes = body.minutes;
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > 720) {
-    addError(errors, "minutes", "Enter a whole number of minutes between 1 and 720.");
+    addError(
+      errors,
+      "minutes",
+      "Enter a whole number of minutes between 1 and 720.",
+    );
   }
 
   throwIfErrors(errors);
@@ -333,20 +419,48 @@ function validateSnooze(body) {
 function validateListOccurrencesQuery(query) {
   const errors = {};
   const filters = {
-    assignedToUserId: validateObjectId(query.assignedToUserId, "assignedToUserId", errors, {
+    assignedToUserId: validateObjectId(
+      query.assignedToUserId,
+      "assignedToUserId",
+      errors,
+      {
+        required: false,
+      },
+    ),
+    localDate: validateLocalDate(query.localDate, "localDate", errors, {
       required: false,
     }),
-    localDate: validateLocalDate(query.localDate, "localDate", errors, { required: false }),
-    fromLocalDate: validateLocalDate(query.fromLocalDate, "fromLocalDate", errors, {
+    fromLocalDate: validateLocalDate(
+      query.fromLocalDate,
+      "fromLocalDate",
+      errors,
+      {
+        required: false,
+      },
+    ),
+    toLocalDate: validateLocalDate(query.toLocalDate, "toLocalDate", errors, {
       required: false,
     }),
-    toLocalDate: validateLocalDate(query.toLocalDate, "toLocalDate", errors, { required: false }),
-    limit: parsePositiveInteger(query.limit, 100, { min: 1, max: 200, field: "limit" }, errors),
-    offset: parsePositiveInteger(query.offset, 0, { min: 0, max: 100000, field: "offset" }, errors),
+    limit: parsePositiveInteger(
+      query.limit,
+      100,
+      { min: 1, max: 200, field: "limit" },
+      errors,
+    ),
+    offset: parsePositiveInteger(
+      query.offset,
+      0,
+      { min: 0, max: 100000, field: "offset" },
+      errors,
+    ),
   };
 
   if (query.state !== undefined) {
-    if (!["scheduled", "completed", "unable", "missed", "cancelled"].includes(query.state)) {
+    if (
+      !["scheduled", "completed", "unable", "missed", "cancelled"].includes(
+        query.state,
+      )
+    ) {
       addError(errors, "state", "Choose a valid task status.");
     } else {
       filters.state = query.state;
@@ -359,6 +473,7 @@ function validateListOccurrencesQuery(query) {
 
 module.exports = {
   validateCreateTask,
+  validateUpdateTask,
   validateCompleteOccurrence,
   validateSnooze,
   validateListOccurrencesQuery,

@@ -52,7 +52,7 @@ export default function AdminProfileScreen() {
   // while the token is still stored would let the route guard send them back.
   const handleLogout = async () => {
     await signOut();
-    router.replace("/admin-login" as never);
+    router.replace("/login" as never);
   };
 
   return (

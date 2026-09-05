@@ -155,11 +155,13 @@ export function ChoiceChip({
   selected,
   onPress,
   icon,
+  iconName,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   icon?: string;
+  iconName?: IconName;
 }) {
   const { theme } = useAccessibility();
   const type = useScaledType();
@@ -182,7 +184,13 @@ export function ChoiceChip({
       }}
       className="flex-1 items-center justify-center rounded-xl px-3 active:opacity-75"
     >
-      {icon ? (
+      {iconName ? (
+        <AppIcon
+          name={iconName}
+          size={Math.round(24 * theme.scale)}
+          color={selected ? theme.colours.onAccent : theme.colours.accent}
+        />
+      ) : icon ? (
         <Text
           className="mb-1"
           style={{ fontSize: Math.round(24 * theme.scale) }}

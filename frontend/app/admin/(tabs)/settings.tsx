@@ -3,6 +3,7 @@ import { Alert, Pressable, Switch, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 
 import { AppIcon } from "@/components/app-icon";
+import { TimeWheelField } from "@/components/time-wheel-field";
 import {
   AdminButton,
   AdminCard,
@@ -147,13 +148,13 @@ export default function AdminSettingsScreen() {
           onChangeText={update(setMissedTaskDelay)}
           suffix="minutes"
         />
-        <SettingInput
-          label="Default daily check-in time"
-          value={checkInTime}
-          onChangeText={update(setCheckInTime)}
-          suffix="24-hour"
-          keyboardType="default"
-        />
+        <View className="mb-4">
+          <TimeWheelField
+            label="Default daily check-in time"
+            value={checkInTime}
+            onChange={update(setCheckInTime)}
+          />
+        </View>
       </AdminCard>
 
       <AdminSectionTitle title="Upload and verification limits" />

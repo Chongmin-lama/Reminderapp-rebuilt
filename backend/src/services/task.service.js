@@ -23,6 +23,21 @@ const recurrence = require("./recurrence.service");
 
 const MATERIALISATION_HORIZON_DAYS = 60;
 
+function defaultReminderPolicy(input) {
+  return (
+    input || {
+      enabled: true,
+      rules: [
+        { ruleId: "task-start", relativeTo: "start", offsetMinutes: 0 },
+        { ruleId: "task-due", relativeTo: "due", offsetMinutes: 0 },
+      ],
+      presentation: { vibrate: true },
+      snooze: { enabled: true, maxCount: 3 },
+      missedAlert: { enabled: true, delayMinutes: 30 },
+    }
+  );
+}
+
 function toTaskView(task) {
   return {
     id: String(task._id),
@@ -156,7 +171,7 @@ async function createTask(input, actor, context) {
     category: input.category,
     priority: input.priority,
     schedule: input.schedule,
-    reminderPolicy: input.reminderPolicy,
+    reminderPolicy: defaultReminderPolicy(input.reminderPolicy),
     requireCompletionImage: input.requireCompletionImage,
     state: "active",
   });
@@ -211,6 +226,62 @@ async function listTasks(filters, actor) {
   ]);
 
   return { tasks: tasks.map(toTaskView), total };
+}
+
+async function getTask(taskId, actor) {
+  const task = await Task.findById(taskId);
+  if (!task) accessControl.denyAsNotFound();
+  await accessControl.requireRelationshipWithSecondary(
+    task.assignedToUserId,
+    actor,
+    {
+      permission: "viewTaskStatus",
+    },
+  );
+  return { task: toTaskView(task) };
+}
+
+async function updateTask(taskId, input, actor, context) {
+  const task = await Task.findById(taskId);
+  if (!task) accessControl.denyAsNotFound();
+  await accessControl.requireRelationshipWithSecondary(
+    task.assignedToUserId,
+    actor,
+    {
+      permission: "manageTasks",
+    },
+  );
+
+  const previousStartMinute = task.schedule.startMinute;
+  task.title = input.title;
+  task.description = input.description;
+  task.category = input.category;
+  task.priority = input.priority;
+  task.schedule = {
+    ...input.schedule,
+    revision: (task.schedule.revision || 1) + 1,
+  };
+  task.requireCompletionImage = input.requireCompletionImage;
+  task.reminderPolicy = defaultReminderPolicy(input.reminderPolicy);
+  task.revision += 1;
+  await task.save();
+
+  await TaskOccurrence.deleteMany({ taskId: task._id, state: "scheduled" });
+  const occurrencesCreated = await materialiseOccurrences(task);
+
+  await auditService.record({
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "task.update",
+    targetType: "task",
+    targetId: task._id,
+    result: "success",
+    requestId: context.requestId,
+    ip: context.ip,
+    metadata: { previousStartMinute, occurrencesCreated },
+  });
+
+  return { task: toTaskView(task), occurrencesCreated };
 }
 
 /**
@@ -493,6 +564,8 @@ async function updateTaskState(taskId, state, actor, context) {
 module.exports = {
   createTask,
   listTasks,
+  getTask,
+  updateTask,
   listOccurrences,
   completeOccurrence,
   snoozeOccurrence,

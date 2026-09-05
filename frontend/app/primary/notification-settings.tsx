@@ -1,4 +1,5 @@
 import { AppIcon } from "@/components/app-icon";
+import { TimeWheelField } from "@/components/time-wheel-field";
 import { useState } from "react";
 import { Pressable, Switch, Text, View } from "react-native";
 
@@ -32,7 +33,9 @@ function ToggleSetting({
       <View className="flex-row items-center gap-3">
         <PrimaryIcon name={icon} />
         <View className="flex-1 pr-1">
-          <Text className="text-base font-semibold text-brand-text">{title}</Text>
+          <Text className="text-base font-semibold text-brand-text">
+            {title}
+          </Text>
           <Text className="mt-1 text-sm leading-5 text-[#687572]">
             {subtitle}
           </Text>
@@ -57,7 +60,7 @@ export default function NotificationSettingsScreen() {
   const [dailySummary, setDailySummary] = useState(true);
   const [quietHours, setQuietHours] = useState(true);
   const [channel, setChannel] = useState<NotificationChannel>("Push");
-  const [summaryTime, setSummaryTime] = useState("8:00 PM");
+  const [summaryTime, setSummaryTime] = useState("20:00");
   const [saved, setSaved] = useState(false);
 
   const markChanged = (update: () => void) => {
@@ -140,7 +143,9 @@ export default function NotificationSettingsScreen() {
         Delivery
       </Text>
       <PrimaryCard>
-        <Text className="text-base font-semibold text-brand-text">Alert channel</Text>
+        <Text className="text-base font-semibold text-brand-text">
+          Alert channel
+        </Text>
         <Text className="mt-1 text-sm leading-5 text-[#687572]">
           Choose where care alerts should arrive.
         </Text>
@@ -160,7 +165,9 @@ export default function NotificationSettingsScreen() {
                       : "border-black bg-white"
                   }`}
                 >
-                  <Text className="font-semibold text-brand-text">{option}</Text>
+                  <Text className="font-semibold text-brand-text">
+                    {option}
+                  </Text>
                 </Pressable>
               );
             },
@@ -185,31 +192,11 @@ export default function NotificationSettingsScreen() {
 
       {dailySummary ? (
         <PrimaryCard>
-          <Text className="text-base font-semibold text-brand-text">
-            Daily summary time
-          </Text>
-          <View className="mt-3 flex-row gap-2">
-            {["6:00 PM", "8:00 PM", "9:00 PM"].map((time) => {
-              const selected = summaryTime === time;
-              return (
-                <Pressable
-                  key={time}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  onPress={() => markChanged(() => setSummaryTime(time))}
-                  className={`min-h-12 flex-1 items-center justify-center rounded-2xl border px-1 ${
-                    selected
-                      ? "border-brand-navy bg-brand-aqua"
-                      : "border-black bg-white"
-                  }`}
-                >
-                  <Text className="text-sm font-semibold text-brand-text">
-                    {time}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <TimeWheelField
+            label="Daily summary time"
+            value={summaryTime}
+            onChange={(value) => markChanged(() => setSummaryTime(value))}
+          />
         </PrimaryCard>
       ) : null}
 

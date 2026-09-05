@@ -4,6 +4,7 @@ import { ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ErrorState, LoadingState } from "@/components/data-states";
+import { TimeWheelField } from "@/components/time-wheel-field";
 import {
   PrimaryButton,
   PrimaryCard,
@@ -287,23 +288,12 @@ export default function CreateTaskScreen() {
             </PrimaryCard>
 
             <PrimaryCard>
-              <Text className="mb-2 text-sm font-semibold text-brand-text">
-                Time of day (24 hour, e.g. 08:30)
-              </Text>
-              <TextInput
+              <TimeWheelField
+                label="Time of day"
                 value={startTime}
-                onChangeText={setStartTime}
-                placeholder="08:00"
-                placeholderTextColor="#7A8190"
-                keyboardType="numbers-and-punctuation"
-                maxLength={5}
-                className="min-h-12 rounded-xl border border-slate-200 px-4 text-base text-brand-text"
+                onChange={setStartTime}
+                hint="Choose the time using the clock wheel."
               />
-              {startTime && startMinute === null ? (
-                <Text className="mt-1 text-sm font-semibold text-brand-error">
-                  Use a 24-hour time like 08:30 or 20:00.
-                </Text>
-              ) : null}
 
               <Text className="mb-2 mt-4 text-sm font-semibold text-brand-text">
                 Allow this many minutes to finish

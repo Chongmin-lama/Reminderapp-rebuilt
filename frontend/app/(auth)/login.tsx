@@ -1,6 +1,5 @@
 import { AppIcon } from "@/components/app-icon";
 import { ApiClientError } from "@/services/api/client";
-import { normalizePrimaryPhone } from "@/services/api/auth";
 import { homeRouteForRole, useAuth } from "@/services/auth/auth-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -17,34 +16,38 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function LoginScreen() {
-  const { signInPrimary } = useAuth();
+  const { signIn } = useAuth();
   const params = useLocalSearchParams<{
     registered?: string;
-    phone?: string;
+    identifier?: string;
   }>();
-  const [phone, setPhone] = useState(params.phone || "");
+  const [identifier, setIdentifier] = useState(params.identifier || "");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [phoneTouched, setPhoneTouched] = useState(false);
-
-  const normalizedPhone = normalizePrimaryPhone(phone);
-  const canLogin = Boolean(normalizedPhone && password && !isSubmitting);
+  const canLogin = Boolean(identifier.trim() && password && !isSubmitting);
 
   const handleLogin = async () => {
-    if (!normalizedPhone || !password || isSubmitting) return;
+    if (!identifier.trim() || !password || isSubmitting) return;
 
     setIsSubmitting(true);
     setError("");
     setFieldErrors({});
 
     try {
-      // The destination comes from the role the server returns, not from an
-      // assumption baked into this screen.
-      const user = await signInPrimary({ phone: normalizedPhone, password });
-      router.replace(homeRouteForRole(user.role) as never);
+      const user = await signIn({
+        identifier: identifier.trim(),
+        password,
+        rememberMe,
+      });
+      router.replace(
+        (user.access.mustChangePassword
+          ? "/secondary/set-password"
+          : homeRouteForRole(user.role)) as never,
+      );
     } catch (caughtError) {
       if (caughtError instanceof ApiClientError) {
         setError(caughtError.message);
@@ -80,10 +83,10 @@ export default function LoginScreen() {
               <AppIcon name="heart" size={36} color="#FFFFFF" />
             </View>
             <Text className="mt-6 text-center text-3xl font-semibold text-brand-text">
-              Care Taker login
+              Log in to CareCheck
             </Text>
             <Text className="mt-2 text-center text-base leading-6 text-[#687572]">
-              Sign in to manage reminders and support the people you care for.
+              Use your email, phone number, or username.
             </Text>
           </View>
 
@@ -103,37 +106,30 @@ export default function LoginScreen() {
             ) : null}
 
             <Text className="mb-2 text-sm font-semibold text-brand-text">
-              Phone number
+              Email, phone number, or username
             </Text>
             <View className="mb-4 min-h-14 flex-row items-center rounded-2xl border border-slate-200 bg-white px-4">
-              <AppIcon name="call-outline" size={21} color="#123F4A" />
+              <AppIcon name="person-outline" size={21} color="#123F4A" />
               <TextInput
-                value={phone}
+                value={identifier}
                 onChangeText={(value) => {
-                  setPhone(value);
+                  setIdentifier(value);
                   setError("");
-                  setFieldErrors((current) => ({ ...current, phone: "" }));
+                  setFieldErrors((current) => ({ ...current, identifier: "" }));
                 }}
-                placeholder="98XXXXXXXX or +977..."
+                placeholder="you@example.com, +977..., or username"
                 placeholderTextColor="#7A8190"
-                keyboardType="phone-pad"
-                textContentType="telephoneNumber"
-                autoComplete="tel"
+                keyboardType="email-address"
+                autoComplete="username"
                 autoCapitalize="none"
                 autoCorrect={false}
                 editable={!isSubmitting}
-                onBlur={() => setPhoneTouched(true)}
                 className="ml-3 flex-1 py-4 text-base text-brand-text"
               />
             </View>
-            {fieldErrors.phone ? (
+            {fieldErrors.identifier ? (
               <Text className="-mt-2 mb-4 text-sm font-semibold text-brand-error">
-                {fieldErrors.phone}
-              </Text>
-            ) : phoneTouched && phone.length > 0 && !normalizedPhone ? (
-              <Text className="-mt-2 mb-4 text-sm font-semibold text-brand-error">
-                Enter a Nepali mobile number or an international number with
-                country code.
+                {fieldErrors.identifier}
               </Text>
             ) : null}
 
@@ -183,6 +179,24 @@ export default function LoginScreen() {
             ) : null}
 
             <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: rememberMe }}
+              onPress={() => setRememberMe((current) => !current)}
+              className="mt-5 flex-row items-center"
+            >
+              <View
+                className={`h-6 w-6 items-center justify-center rounded-md border ${rememberMe ? "border-brand-navy bg-brand-navy" : "border-slate-300 bg-white"}`}
+              >
+                {rememberMe ? (
+                  <AppIcon name="checkmark" size={16} color="#FFFFFF" />
+                ) : null}
+              </View>
+              <Text className="ml-3 text-base text-brand-text">
+                Remember me
+              </Text>
+            </Pressable>
+
+            <Pressable
               disabled={!canLogin}
               onPress={handleLogin}
               className={`mt-6 min-h-14 items-center justify-center rounded-2xl bg-brand-navy px-5 active:opacity-80 ${
@@ -213,15 +227,6 @@ export default function LoginScreen() {
               <Text className="text-base font-semibold text-brand-navy">
                 Create account
               </Text>
-            </Pressable>
-          </View>
-
-          <View className="mt-8 flex-row justify-center gap-8 border-t border-slate-200 pt-6">
-            <Pressable onPress={() => router.push("/secondary-login" as never)}>
-              <Text className="font-bold text-brand-navy">Care Receiver</Text>
-            </Pressable>
-            <Pressable onPress={() => router.push("/admin-login" as never)}>
-              <Text className="font-bold text-brand-navy">Admin</Text>
             </Pressable>
           </View>
         </ScrollView>

@@ -66,6 +66,12 @@ export type LoginPrimaryInput = {
   password: string;
 };
 
+export type LoginInput = {
+  identifier: string;
+  password: string;
+  rememberMe?: boolean;
+};
+
 export type LoginPrimaryResponse = {
   data: {
     user: SafeUser;
@@ -90,6 +96,8 @@ export type LoginAdminInput = {
 };
 
 export type LoginAdminResponse = LoginPrimaryResponse;
+
+export type LoginResponse = LoginPrimaryResponse;
 
 export type CurrentUserResponse = {
   data: { user: SafeUser };
@@ -305,6 +313,18 @@ export type CreateTaskInput = {
   };
 };
 
+export type Task = {
+  id: string;
+  assignedToUserId: string;
+  title: string;
+  description?: string;
+  category?: TaskCategory;
+  priority?: "normal" | "high";
+  schedule: CreateTaskInput["schedule"];
+  requireCompletionImage?: boolean;
+  state: "active" | "paused" | "archived";
+};
+
 export type CreateTaskResponse = {
   data: { task: { id: string; title: string }; occurrencesCreated: number };
 };
@@ -342,7 +362,7 @@ export type CheckIn = {
 };
 
 export type SubmitCheckInInput = {
-  answers: CheckInAnswers;
+  answers: Partial<CheckInAnswers>;
   reflection?: { text?: string; visibility: "private" | "shared" };
   localDate?: string;
   clientMutationId?: string;
@@ -509,8 +529,21 @@ export type SecondaryHomeResponse = {
       completed: number;
       remaining: number;
       nextUp: { id: string; title?: string; category?: string; dueAt: string } | null;
+      topTasks: {
+        id: string;
+        title?: string;
+        category?: string;
+        scheduledStartAt: string;
+        dueAt: string;
+        snoozedUntil?: string;
+      }[];
     };
-    checkIn: { done: boolean; state: string; dueAt?: string };
+    checkIn: {
+      done: boolean;
+      state: string;
+      dueAt?: string;
+      currentStreakDays: number;
+    };
   };
 };
 

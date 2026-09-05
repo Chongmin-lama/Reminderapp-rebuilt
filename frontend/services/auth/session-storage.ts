@@ -4,10 +4,14 @@ import { Platform } from "react-native";
 const ACCESS_TOKEN_KEY = "carecheck.accessToken";
 let memoryAccessToken: string | null = null;
 
-export async function saveAccessToken(token: string) {
+export async function saveAccessToken(token: string, rememberMe = true) {
   memoryAccessToken = token;
   if (Platform.OS !== "web") {
-    await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, token);
+    if (rememberMe) {
+      await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, token);
+    } else {
+      await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
+    }
   }
 }
 

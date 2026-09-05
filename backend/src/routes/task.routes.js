@@ -15,10 +15,16 @@ router.use(requireAuth, requirePasswordChanged);
 // requires the manageTasks permission on the specific care relationship.
 router.post("/", requireRole("primary"), controller.createTask);
 router.get("/", controller.listTasks);
-router.patch("/:taskId/state", requireRole("primary"), controller.updateTaskState);
+router.patch("/:taskId", requireRole("primary"), controller.updateTask);
+router.patch(
+  "/:taskId/state",
+  requireRole("primary"),
+  controller.updateTaskState,
+);
 
 // Occurrences are the dated instances both roles work with.
 router.get("/occurrences", controller.listOccurrences);
+router.get("/:taskId", requireRole("primary"), controller.getTask);
 
 // Completion is deliberately restricted to the Secondary role: a caregiver
 // cannot mark someone else's task done, which is what makes the completion
@@ -26,12 +32,12 @@ router.get("/occurrences", controller.listOccurrences);
 router.post(
   "/occurrences/:occurrenceId/complete",
   requireRole("secondary"),
-  controller.completeOccurrence
+  controller.completeOccurrence,
 );
 router.post(
   "/occurrences/:occurrenceId/snooze",
   requireRole("secondary"),
-  controller.snoozeOccurrence
+  controller.snoozeOccurrence,
 );
 
 // Voice reminders: the survey's most requested extra feature (33.3%).
@@ -40,13 +46,13 @@ router.post(
 router.post(
   "/:taskId/voice-reminder",
   requireRole("primary"),
-  fileController.attachVoiceReminder
+  fileController.attachVoiceReminder,
 );
 router.get("/:taskId/voice-reminder", fileController.getVoiceReminder);
 router.delete(
   "/:taskId/voice-reminder",
   requireRole("primary"),
-  fileController.deleteVoiceReminder
+  fileController.deleteVoiceReminder,
 );
 
 module.exports = router;

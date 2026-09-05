@@ -2,6 +2,7 @@ const service = require("../services/task.service");
 const env = require("../config/env");
 const {
   validateCreateTask,
+  validateUpdateTask,
   validateCompleteOccurrence,
   validateSnooze,
   validateListOccurrencesQuery,
@@ -16,6 +17,22 @@ async function createTask(req, res) {
   const input = validateCreateTask(req.body, env.defaultTimezone);
   const result = await service.createTask(input, req.auth, requestContext(req));
   res.status(201).json({ data: result });
+}
+
+async function getTask(req, res) {
+  const result = await service.getTask(req.params.taskId, req.auth);
+  res.json({ data: result });
+}
+
+async function updateTask(req, res) {
+  const input = validateUpdateTask(req.body, env.defaultTimezone);
+  const result = await service.updateTask(
+    req.params.taskId,
+    input,
+    req.auth,
+    requestContext(req),
+  );
+  res.json({ data: result });
 }
 
 async function listTasks(req, res) {
@@ -36,7 +53,7 @@ async function completeOccurrence(req, res) {
     req.params.occurrenceId,
     input,
     req.auth,
-    requestContext(req)
+    requestContext(req),
   );
   res.json({ data: result });
 }
@@ -47,7 +64,7 @@ async function snoozeOccurrence(req, res) {
     req.params.occurrenceId,
     input.minutes,
     req.auth,
-    requestContext(req)
+    requestContext(req),
   );
   res.json({ data: result });
 }
@@ -64,13 +81,15 @@ async function updateTaskState(req, res) {
     req.params.taskId,
     state,
     req.auth,
-    requestContext(req)
+    requestContext(req),
   );
   res.json({ data: result });
 }
 
 module.exports = {
   createTask,
+  getTask,
+  updateTask,
   listTasks,
   listOccurrences,
   completeOccurrence,

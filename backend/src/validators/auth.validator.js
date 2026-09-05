@@ -9,6 +9,62 @@ const {
   validatePassword,
 } = require("./user.validator");
 
+function validateUnifiedLogin(body) {
+  const errors = {};
+  requirePlainBody(body);
+  rejectUnknownKeys(
+    body,
+    new Set(["identifier", "password", "rememberMe"]),
+    errors,
+  );
+
+  const rawIdentifier =
+    typeof body.identifier === "string" ? body.identifier.trim() : "";
+  let identifier;
+  let identifierType;
+
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawIdentifier)) {
+    identifier = rawIdentifier.toLowerCase();
+    identifierType = "email";
+  } else {
+    const compactPhone = rawIdentifier.replace(/[\s().-]/g, "");
+    const phone =
+      normalizeE164Phone(rawIdentifier) ||
+      (/^9\d{9}$/.test(compactPhone) ? `+977${compactPhone}` : null);
+    if (phone) {
+      identifier = phone;
+      identifierType = "phone";
+    } else if (/^[a-z0-9][a-z0-9._-]{2,29}$/i.test(rawIdentifier)) {
+      identifier = rawIdentifier.toLowerCase();
+      identifierType = "username";
+    } else {
+      addError(
+        errors,
+        "identifier",
+        "Enter your email, phone number, or username.",
+      );
+    }
+  }
+
+  if (typeof body.password !== "string" || body.password.length === 0) {
+    addError(errors, "password", "Enter your password.");
+  } else if (Buffer.byteLength(body.password, "utf8") > 72) {
+    addError(errors, "password", "Password must not exceed 72 UTF-8 bytes.");
+  }
+
+  if (body.rememberMe !== undefined && typeof body.rememberMe !== "boolean") {
+    addError(errors, "rememberMe", "Remember me must be true or false.");
+  }
+
+  throwIfErrors(errors);
+  return {
+    identifier,
+    identifierType,
+    password: body.password,
+    rememberMe: body.rememberMe !== false,
+  };
+}
+
 function validatePrimaryLogin(body) {
   const fieldErrors = {};
 
@@ -22,7 +78,7 @@ function validatePrimaryLogin(body) {
       400,
       "VALIDATION_ERROR",
       "The request body must be a JSON object.",
-      { body: "Send a JSON object." }
+      { body: "Send a JSON object." },
     );
   }
 
@@ -34,8 +90,7 @@ function validatePrimaryLogin(body) {
 
   const phone = normalizeE164Phone(body.phone);
   if (!phone) {
-    fieldErrors.phone =
-      "Use E.164 format, for example +9779812345678.";
+    fieldErrors.phone = "Use E.164 format, for example +9779812345678.";
   }
 
   const password = body.password;
@@ -50,7 +105,7 @@ function validatePrimaryLogin(body) {
       400,
       "VALIDATION_ERROR",
       "Some fields are invalid.",
-      fieldErrors
+      fieldErrors,
     );
   }
 
@@ -70,7 +125,7 @@ function validateSecondaryLogin(body) {
       400,
       "VALIDATION_ERROR",
       "The request body must be a JSON object.",
-      { body: "Send a JSON object." }
+      { body: "Send a JSON object." },
     );
   }
 
@@ -99,7 +154,7 @@ function validateSecondaryLogin(body) {
       400,
       "VALIDATION_ERROR",
       "Some fields are invalid.",
-      fieldErrors
+      fieldErrors,
     );
   }
 
@@ -136,7 +191,11 @@ function validateChangePassword(body) {
     typeof body.currentPassword === "string" &&
     body.currentPassword === body.newPassword
   ) {
-    addError(errors, "newPassword", "Choose a password you have not used before.");
+    addError(
+      errors,
+      "newPassword",
+      "Choose a password you have not used before.",
+    );
   }
 
   throwIfErrors(errors);
@@ -144,6 +203,7 @@ function validateChangePassword(body) {
 }
 
 module.exports = {
+  validateUnifiedLogin,
   validatePrimaryLogin,
   validateSecondaryLogin,
   validateAdminLogin,

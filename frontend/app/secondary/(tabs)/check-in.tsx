@@ -1,14 +1,9 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
 import { Card, Screen, SectionTitle } from "@/components/app-ui";
+import { AppIcon } from "@/components/app-icon";
 import {
   ChoiceChip,
   LargeActionButton,
@@ -16,14 +11,7 @@ import {
 } from "@/components/secondary-ui";
 import { fetchTodayCheckIn, submitCheckIn } from "@/services/api/check-ins";
 import { ApiClientError } from "@/services/api/client";
-import type {
-  CheckInActivities,
-  CheckInAnswers,
-  CheckInEnergy,
-  CheckInMood,
-  CheckInSleep,
-  CheckInStress,
-} from "@/types/api";
+import type { CheckInMood } from "@/types/api";
 
 /**
  * Daily check-in.
@@ -45,54 +33,6 @@ const MOOD_OPTIONS: [CheckInMood, string, string][] = [
   ["very_low", "Very low", "😞"],
 ];
 
-const ENERGY_OPTIONS: [CheckInEnergy, string][] = [
-  ["high", "High"],
-  ["normal", "Normal"],
-  ["low", "Low"],
-];
-
-const SLEEP_OPTIONS: [CheckInSleep, string][] = [
-  ["good", "Good"],
-  ["average", "Average"],
-  ["poor", "Poor"],
-];
-
-const STRESS_OPTIONS: [CheckInStress, string][] = [
-  ["not_stressed", "Not stressed"],
-  ["slightly_stressed", "Slightly stressed"],
-  ["very_stressed", "Very stressed"],
-];
-
-const ACTIVITY_OPTIONS: [CheckInActivities, string][] = [
-  ["completed", "Completed"],
-  ["partially_completed", "Partly completed"],
-  ["not_completed", "Not completed"],
-];
-
-function ChoiceRow<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: [T, string][];
-  value: T | "";
-  onChange: (value: T) => void;
-}) {
-  return (
-    <View className="mb-3 flex-row flex-wrap gap-2">
-      {options.map(([optionValue, label]) => (
-        <View key={optionValue} className="min-w-[30%] flex-1">
-          <ChoiceChip
-            label={label}
-            selected={value === optionValue}
-            onPress={() => onChange(optionValue)}
-          />
-        </View>
-      ))}
-    </View>
-  );
-}
-
 export default function DailyCheckInScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -101,12 +41,6 @@ export default function DailyCheckInScreen() {
   const [alreadySubmitted, setAlreadySubmitted] = useState(false);
 
   const [mood, setMood] = useState<CheckInMood | "">("");
-  const [energy, setEnergy] = useState<CheckInEnergy | "">("");
-  const [sleep, setSleep] = useState<CheckInSleep | "">("");
-  const [stress, setStress] = useState<CheckInStress | "">("");
-  const [activities, setActivities] = useState<CheckInActivities | "">("");
-  const [reflection, setReflection] = useState("");
-  const [visibility, setVisibility] = useState<"private" | "shared">("private");
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -120,14 +54,7 @@ export default function DailyCheckInScreen() {
       // rather than presenting a blank form the person must redo.
       if (checkIn.answers) {
         setMood(checkIn.answers.mood ?? "");
-        setEnergy(checkIn.answers.energy ?? "");
-        setSleep(checkIn.answers.sleep ?? "");
-        setStress(checkIn.answers.stress ?? "");
-        setActivities(checkIn.answers.activities ?? "");
       }
-      if (checkIn.reflection?.text) setReflection(checkIn.reflection.text);
-      if (checkIn.reflection?.visibility)
-        setVisibility(checkIn.reflection.visibility);
       setAlreadySubmitted(checkIn.state === "submitted");
     } catch (error) {
       setLoadError(
@@ -144,7 +71,7 @@ export default function DailyCheckInScreen() {
     load();
   }, [load]);
 
-  const complete = Boolean(mood && energy && sleep && stress && activities);
+  const complete = Boolean(mood);
 
   const handleSubmit = async () => {
     if (!complete || isSubmitting) return;
@@ -156,14 +83,7 @@ export default function DailyCheckInScreen() {
       const response = await submitCheckIn({
         answers: {
           mood,
-          energy,
-          sleep,
-          stress,
-          activities,
-        } as CheckInAnswers,
-        reflection: reflection.trim()
-          ? { text: reflection.trim(), visibility }
-          : undefined,
+        },
         clientRecordedAt: new Date().toISOString(),
       });
 
@@ -219,13 +139,40 @@ export default function DailyCheckInScreen() {
     );
   }
 
+  if (alreadySubmitted) {
+    return (
+      <Screen>
+        <SecondaryPageHeader
+          eyebrow="DAILY CHECK-IN"
+          title="You checked in today"
+          subtitle="Your check-in is complete for today."
+          showBack
+        />
+        <Card>
+          <View className="items-center py-6">
+            <AppIcon name="checkmark-circle" size={56} color="#2E7D5B" />
+            <Text className="mt-4 text-center text-xl font-bold text-brand-text">
+              Today’s check-in is done
+            </Text>
+            <Text className="mt-2 text-center text-base leading-6 text-[#687572]">
+              You can check in again tomorrow.
+            </Text>
+          </View>
+        </Card>
+        <LargeActionButton
+          label="Return home"
+          icon="home"
+          onPress={() => router.replace("/secondary" as never)}
+        />
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <SecondaryPageHeader
         eyebrow="DAILY CHECK-IN"
-        title={
-          alreadySubmitted ? "Update today's check-in" : "How are you today?"
-        }
+        title="How are you today?"
         subtitle="Choose the answers that feel right. There are no wrong answers."
       />
 
@@ -243,67 +190,6 @@ export default function DailyCheckInScreen() {
         ))}
       </View>
 
-      <SectionTitle title="Energy" />
-
-      <ChoiceRow options={ENERGY_OPTIONS} value={energy} onChange={setEnergy} />
-
-      <SectionTitle title="Sleep" />
-      <ChoiceRow options={SLEEP_OPTIONS} value={sleep} onChange={setSleep} />
-
-      <SectionTitle title="Stress" />
-      <ChoiceRow options={STRESS_OPTIONS} value={stress} onChange={setStress} />
-
-      <SectionTitle title="Daily activities" />
-      <ChoiceRow
-        options={ACTIVITY_OPTIONS}
-        value={activities}
-        onChange={setActivities}
-      />
-
-      <SectionTitle title="Optional reflection" />
-      <Card>
-        <TextInput
-          multiline
-          maxLength={240}
-          value={reflection}
-          onChangeText={setReflection}
-          placeholder="Write a short note about your day..."
-          placeholderTextColor="#7A8190"
-          className="min-h-24 text-base leading-6 text-brand-text"
-          textAlignVertical="top"
-        />
-        <Text className="mt-2 text-right text-xs text-[#687572]">
-          {reflection.length}/240
-        </Text>
-      </Card>
-
-      {reflection.trim() ? (
-        <>
-          <SectionTitle title="Who can see this note?" />
-          <View className="mb-2 flex-row gap-2">
-            <View className="flex-1">
-              <ChoiceChip
-                label="Only me"
-                selected={visibility === "private"}
-                onPress={() => setVisibility("private")}
-              />
-            </View>
-            <View className="flex-1">
-              <ChoiceChip
-                label="Share it"
-                selected={visibility === "shared"}
-                onPress={() => setVisibility("shared")}
-              />
-            </View>
-          </View>
-          <Text className="mb-4 text-sm leading-5 text-[#687572]">
-            {visibility === "private"
-              ? "Your note stays private. Nobody else can read it."
-              : "Your note will be shared with the people who support you."}
-          </Text>
-        </>
-      ) : null}
-
       {submitError ? (
         <View className="mb-3 rounded-2xl border border-brand-error/30 bg-brand-error/10 p-4">
           <Text className="text-base font-semibold text-brand-error">
@@ -313,19 +199,13 @@ export default function DailyCheckInScreen() {
       ) : null}
 
       {!complete ? (
-        <Text className="mb-2 text-center text-sm font-semibold text-[#687572]">
-          Answer the five check-in questions to continue.
+        <Text className="my-5 text-center text-sm font-semibold text-[#687572]">
+          Answer the check-in questions to continue.
         </Text>
       ) : null}
 
       <LargeActionButton
-        label={
-          isSubmitting
-            ? "Saving…"
-            : alreadySubmitted
-              ? "Update check-in"
-              : "Finish check-in"
-        }
+        label={isSubmitting ? "Saving…" : "Finish check-in"}
         icon="checkmark-circle"
         disabled={!complete || isSubmitting}
         onPress={handleSubmit}

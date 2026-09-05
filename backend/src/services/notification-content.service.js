@@ -79,21 +79,32 @@ function applyPrivacyMode(content, { hidePreviews }) {
  * category. Medication titles frequently contain a drug name, so those are
  * generalised even in the non-private mode.
  */
-function taskReminder({ caregiverName, taskTitle, category, dueAt, timezone, hidePreviews }) {
+function taskReminder({
+  caregiverName,
+  taskTitle,
+  category,
+  dueAt,
+  timezone,
+  hidePreviews,
+  isDue = false,
+}) {
   const who = firstName(caregiverName);
   const when = formatMinute(minuteOfDayInZone(dueAt, timezone));
 
-  const revealsHealth = category === "medication" || category === "personal_care";
+  const revealsHealth =
+    category === "medication" || category === "personal_care";
   const what = revealsHealth ? CATEGORY_SAFE_NOUNS[category] : taskTitle;
 
   return applyPrivacyMode(
     {
       title: `A reminder from ${who}`,
-      safePreview: revealsHealth
-        ? `${who} asked you to do ${what} at ${when}.`
-        : `${who} asked you to ${lowerFirst(what)} at ${when}.`,
+      safePreview: isDue
+        ? `${what} is due now and may be marked missed if it is not completed.`
+        : revealsHealth
+          ? `${who} asked you to do ${what} at ${when}.`
+          : `${who} asked you to ${lowerFirst(what)} at ${when}.`,
     },
-    { hidePreviews }
+    { hidePreviews },
   );
 }
 
@@ -110,7 +121,7 @@ function checkInReminder({ caregiverName, hidePreviews }) {
       title: "Time for your check-in",
       safePreview: `${who} would like to know how you are doing today.`,
     },
-    { hidePreviews }
+    { hidePreviews },
   );
 }
 
@@ -118,10 +129,18 @@ function checkInReminder({ caregiverName, hidePreviews }) {
  * Missed-task alert sent to the caregiver. Names the person and the time, never
  * the medication or the health context.
  */
-function missedTask({ secondaryName, taskTitle, category, dueAt, timezone, hidePreviews }) {
+function missedTask({
+  secondaryName,
+  taskTitle,
+  category,
+  dueAt,
+  timezone,
+  hidePreviews,
+}) {
   const who = firstName(secondaryName);
   const when = formatMinute(minuteOfDayInZone(dueAt, timezone));
-  const revealsHealth = category === "medication" || category === "personal_care";
+  const revealsHealth =
+    category === "medication" || category === "personal_care";
 
   return applyPrivacyMode(
     {
@@ -130,7 +149,7 @@ function missedTask({ secondaryName, taskTitle, category, dueAt, timezone, hideP
         ? `A task due at ${when} has not been marked done.`
         : `"${truncate(taskTitle, 40)}" due at ${when} has not been marked done.`,
     },
-    { hidePreviews }
+    { hidePreviews },
   );
 }
 
@@ -149,14 +168,21 @@ function missedCheckIn({ secondaryName, expectedAt, timezone, hidePreviews }) {
       title: `${who} has not checked in`,
       safePreview: `There is no check-in yet today. It was expected around ${when}.`,
     },
-    { hidePreviews }
+    { hidePreviews },
   );
 }
 
 /** Completion notice sent to the caregiver. Never carries the completion note. */
-function taskCompleted({ secondaryName, taskTitle, category, timing, hidePreviews }) {
+function taskCompleted({
+  secondaryName,
+  taskTitle,
+  category,
+  timing,
+  hidePreviews,
+}) {
   const who = firstName(secondaryName);
-  const revealsHealth = category === "medication" || category === "personal_care";
+  const revealsHealth =
+    category === "medication" || category === "personal_care";
   const late = timing === "late" ? " (a little late)" : "";
 
   return applyPrivacyMode(
@@ -166,7 +192,7 @@ function taskCompleted({ secondaryName, taskTitle, category, timing, hidePreview
         ? `A task was marked done${late}.`
         : `"${truncate(taskTitle, 40)}" was marked done${late}.`,
     },
-    { hidePreviews }
+    { hidePreviews },
   );
 }
 
@@ -181,7 +207,7 @@ function activityAlert({ secondaryName, summary, hidePreviews }) {
       title: `Activity pattern for ${who}`,
       safePreview: `${truncate(summary, 120)} This is app activity, not medical advice.`,
     },
-    { hidePreviews }
+    { hidePreviews },
   );
 }
 
@@ -195,7 +221,12 @@ function truncate(value, maxLength) {
  * it is stored. Any attempt to place reflection or note text in a preview is a
  * bug; this makes it a loud one in development rather than a silent leak.
  */
-const FORBIDDEN_PREVIEW_FIELDS = ["reflection", "note", "reflectionText", "completionNote"];
+const FORBIDDEN_PREVIEW_FIELDS = [
+  "reflection",
+  "note",
+  "reflectionText",
+  "completionNote",
+];
 
 function assertPreviewIsSafe(content, source = {}) {
   for (const field of FORBIDDEN_PREVIEW_FIELDS) {
@@ -203,7 +234,7 @@ function assertPreviewIsSafe(content, source = {}) {
     if (typeof value !== "string" || value.length < 4) continue;
     if (content.safePreview.includes(value) || content.title.includes(value)) {
       throw new Error(
-        `Notification preview would leak private ${field} content. This is a bug.`
+        `Notification preview would leak private ${field} content. This is a bug.`,
       );
     }
   }

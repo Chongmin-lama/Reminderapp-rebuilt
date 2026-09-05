@@ -5,6 +5,8 @@ import type {
   CreateTaskInput,
   CreateTaskResponse,
   ListOccurrencesResponse,
+  Task,
+  TaskOccurrence,
 } from "@/types/api";
 
 function buildQuery(params: Record<string, string | number | undefined>) {
@@ -37,6 +39,19 @@ export async function createTask(input: CreateTaskInput) {
   });
 }
 
+export async function getTask(taskId: string) {
+  return requestJson<{ data: { task: Task } }>(`/api/v1/tasks/${taskId}`, {
+    method: "GET",
+  });
+}
+
+export async function updateTask(taskId: string, input: CreateTaskInput) {
+  return requestJson<{ data: { task: Task; occurrencesCreated: number } }>(
+    `/api/v1/tasks/${taskId}`,
+    { method: "PATCH", body: JSON.stringify(input) },
+  );
+}
+
 export async function completeOccurrence(occurrenceId: string, input: CompleteOccurrenceInput) {
   return requestJson<CompleteOccurrenceResponse>(
     `/api/v1/tasks/occurrences/${occurrenceId}/complete`,
@@ -45,7 +60,7 @@ export async function completeOccurrence(occurrenceId: string, input: CompleteOc
 }
 
 export async function snoozeOccurrence(occurrenceId: string, minutes: number) {
-  return requestJson<{ data: unknown }>(
+  return requestJson<{ data: { occurrence: TaskOccurrence } }>(
     `/api/v1/tasks/occurrences/${occurrenceId}/snooze`,
     { method: "POST", body: JSON.stringify({ minutes }) }
   );

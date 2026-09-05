@@ -5,9 +5,18 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/app-icon";
 import { EmptyState, ErrorState, LoadingState } from "@/components/data-states";
-import { ChoiceChip, LargeActionButton } from "@/components/secondary-ui";
+import {
+  ChoiceChip,
+  LargeActionButton,
+  SecondaryPageHeader,
+} from "@/components/secondary-ui";
 import { ApiClientError } from "@/services/api/client";
-import { completeOccurrence, listOccurrences, snoozeOccurrence } from "@/services/api/tasks";
+import { scheduleLocalSnoozeReminder } from "@/services/device/use-device-registration";
+import {
+  completeOccurrence,
+  listOccurrences,
+  snoozeOccurrence,
+} from "@/services/api/tasks";
 import { useApiResource } from "@/hooks/use-api-resource";
 import type { TaskOccurrence } from "@/types/api";
 
@@ -25,7 +34,10 @@ import type { TaskOccurrence } from "@/types/api";
 
 function localTime(value?: string) {
   if (!value) return "";
-  return new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return new Date(value).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 /** A stable id so a retry after a dropped connection cannot double-complete. */
@@ -48,9 +60,13 @@ export default function SecondaryTaskDetailScreen() {
     return response.data.occurrences.find((item) => item.id === id) || null;
   }, [id]);
 
-  const { data: occurrence, isLoading, error, reload, setData } = useApiResource<TaskOccurrence | null>(
-    loader
-  );
+  const {
+    data: occurrence,
+    isLoading,
+    error,
+    reload,
+    setData,
+  } = useApiResource<TaskOccurrence | null>(loader);
 
   const handleSubmit = async () => {
     if (!occurrence || isSubmitting) return;
@@ -72,7 +88,7 @@ export default function SecondaryTaskDetailScreen() {
       setActionError(
         caught instanceof ApiClientError
           ? caught.message
-          : "We could not save that. Please try again."
+          : "We could not save that. Please try again.",
       );
     } finally {
       setIsSubmitting(false);
@@ -86,11 +102,21 @@ export default function SecondaryTaskDetailScreen() {
     setActionError("");
 
     try {
-      await snoozeOccurrence(occurrence.id, minutes);
-      await reload();
+      const response = await snoozeOccurrence(occurrence.id, minutes);
+      await scheduleLocalSnoozeReminder({
+        occurrenceId: occurrence.id,
+        title: occurrence.title,
+        snoozedUntil: response.data.occurrence.snoozedUntil,
+      });
+      router.replace({
+        pathname: "/secondary/tasks",
+        params: { snoozed: "30" },
+      } as never);
     } catch (caught) {
       setActionError(
-        caught instanceof ApiClientError ? caught.message : "We could not snooze that."
+        caught instanceof ApiClientError
+          ? caught.message
+          : "We could not snooze that.",
       );
     } finally {
       setIsSubmitting(false);
@@ -101,12 +127,22 @@ export default function SecondaryTaskDetailScreen() {
     occurrence?.state === "completed" || occurrence?.state === "unable";
 
   return (
-    <SafeAreaView className="flex-1 bg-brand-background" edges={["top", "bottom", "left", "right"]}>
+    <SafeAreaView
+      className="flex-1 bg-brand-background"
+      edges={["top", "bottom", "left", "right"]}
+    >
       <ScrollView
         contentContainerStyle={{ padding: 20, paddingBottom: 32 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        <SecondaryPageHeader
+          eyebrow="TASK DETAILS"
+          title="Task"
+          subtitle="Review this task or record what happened."
+          showBack
+        />
+
         {isLoading ? (
           <LoadingState message="Loading this task…" size="large" />
         ) : error ? (
@@ -128,7 +164,8 @@ export default function SecondaryTaskDetailScreen() {
           <>
             <View className="mb-6">
               <Text className="text-lg font-semibold text-[#4E5668]">
-                {localTime(occurrence.scheduledStartAt)} · due by {localTime(occurrence.dueAt)}
+                {localTime(occurrence.scheduledStartAt)} · due by{" "}
+                {localTime(occurrence.dueAt)}
               </Text>
               <Text className="mt-2 text-3xl font-bold leading-9 text-brand-text">
                 {occurrence.title}
@@ -140,13 +177,17 @@ export default function SecondaryTaskDetailScreen() {
                 <View className="flex-row items-center gap-3">
                   <AppIcon name="checkmark-circle" size={36} color="#2E7D5B" />
                   <Text className="flex-1 text-xl font-bold text-brand-text">
-                    {occurrence.state === "completed" ? "All done" : "Marked as could not do"}
+                    {occurrence.state === "completed"
+                      ? "All done"
+                      : "Marked as could not do"}
                   </Text>
                 </View>
 
                 <Text className="mt-3 text-base leading-6 text-[#4E5668]">
                   Recorded at {localTime(occurrence.completion?.completedAt)}
-                  {occurrence.completion?.timing === "late" ? ", a little after the time." : "."}
+                  {occurrence.completion?.timing === "late"
+                    ? ", a little after the time."
+                    : "."}
                 </Text>
 
                 {occurrence.completion?.note ? (
@@ -173,7 +214,7 @@ export default function SecondaryTaskDetailScreen() {
                   <View className="flex-1">
                     <ChoiceChip
                       label="Yes, done"
-                      icon="✅"
+                      iconName="checkmark-circle"
                       selected={outcome === "completed"}
                       onPress={() => setOutcome("completed")}
                     />
@@ -181,7 +222,7 @@ export default function SecondaryTaskDetailScreen() {
                   <View className="flex-1">
                     <ChoiceChip
                       label="Could not"
-                      icon="🤔"
+                      iconName="close-circle"
                       selected={outcome === "unable"}
                       onPress={() => setOutcome("unable")}
                     />
@@ -210,7 +251,9 @@ export default function SecondaryTaskDetailScreen() {
 
                 {actionError ? (
                   <View className="mt-4 rounded-2xl border border-brand-error/30 bg-brand-error/10 p-4">
-                    <Text className="text-base font-semibold text-brand-error">{actionError}</Text>
+                    <Text className="text-base font-semibold text-brand-error">
+                      {actionError}
+                    </Text>
                   </View>
                 ) : null}
 

@@ -4,7 +4,7 @@ const env = require("../config/env");
 
 const ALGORITHM = "HS256";
 
-function createAccessToken(user) {
+function createAccessToken(user, { ttlSeconds } = {}) {
   return jwt.sign(
     {
       role: user.role,
@@ -17,8 +17,8 @@ function createAccessToken(user) {
       jwtid: randomUUID(),
       issuer: env.jwtIssuer,
       audience: env.jwtAudience,
-      expiresIn: env.jwtAccessTtlSeconds,
-    }
+      expiresIn: ttlSeconds || env.jwtAccessTtlSeconds,
+    },
   );
 }
 

@@ -48,7 +48,7 @@ async function createTaskReminders({ now = new Date(), limit = 500 } = {}) {
         recipientUserId: occurrence.assignedToUserId,
         actorUserId: task.createdByUserId,
         relationshipId: occurrence.relationshipId,
-        kind: "task_reminder",
+        kind: rule.relativeTo === "due" ? "task_due" : "task_reminder",
         dedupeKey: `task_reminder:${occurrence._id}:${rule.ruleId}`,
         relatedEntity: { type: "task_occurrence", id: occurrence._id },
         build: ({ hidePreviews, timezone }) =>
@@ -59,6 +59,7 @@ async function createTaskReminders({ now = new Date(), limit = 500 } = {}) {
             dueAt: occurrence.dueAt,
             timezone: timezone || "UTC",
             hidePreviews,
+            isDue: rule.relativeTo === "due",
           }),
         scheduledFor: triggerAt,
         now,

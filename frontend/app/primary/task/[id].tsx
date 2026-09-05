@@ -21,9 +21,20 @@ import { useApiResource } from "@/hooks/use-api-resource";
  * happened each day, with the timing and any note the person chose to share.
  */
 
-const STATE_LABEL: Record<string, { label: string; colour: string; icon: string }> = {
-  completed: { label: "Completed", colour: "#2E7D5B", icon: "checkmark-circle" },
-  unable: { label: "Could not do", colour: "#687572", icon: "information-circle" },
+const STATE_LABEL: Record<
+  string,
+  { label: string; colour: string; icon: string }
+> = {
+  completed: {
+    label: "Completed",
+    colour: "#2E7D5B",
+    icon: "checkmark-circle",
+  },
+  unable: {
+    label: "Could not do",
+    colour: "#687572",
+    icon: "information-circle",
+  },
   missed: { label: "Missed", colour: "#B4423A", icon: "close-circle" },
   scheduled: { label: "Pending", colour: "#123F4A", icon: "time" },
   cancelled: { label: "Cancelled", colour: "#8A9199", icon: "close-circle" },
@@ -41,7 +52,10 @@ function dayLabel(localDate: string) {
 
 function localTime(value?: string) {
   if (!value) return "";
-  return new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return new Date(value).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 export default function PrimaryTaskDetailScreen() {
@@ -49,7 +63,9 @@ export default function PrimaryTaskDetailScreen() {
 
   const loader = useCallback(async () => {
     const today = new Date();
-    const from = new Date(today.getTime() - 13 * 86400000).toISOString().slice(0, 10);
+    const from = new Date(today.getTime() - 13 * 86400000)
+      .toISOString()
+      .slice(0, 10);
 
     const response = await listOccurrences({
       fromLocalDate: from,
@@ -58,21 +74,28 @@ export default function PrimaryTaskDetailScreen() {
     });
 
     // The occurrence list is the queryable surface; filter to this task.
-    const forTask = response.data.occurrences.filter((item) => item.taskId === id);
+    const forTask = response.data.occurrences.filter(
+      (item) => item.taskId === id,
+    );
     return forTask.sort((a, b) => b.localDate.localeCompare(a.localDate));
   }, [id]);
 
   const { data, isLoading, error, reload } = useApiResource(loader);
 
   const title = data?.[0]?.title;
-  const completed = (data || []).filter((item) => item.state === "completed").length;
+  const completed = (data || []).filter(
+    (item) => item.state === "completed",
+  ).length;
   const missed = (data || []).filter((item) => item.state === "missed").length;
   const resolved = (data || []).filter((item) =>
-    ["completed", "unable", "missed"].includes(item.state)
+    ["completed", "unable", "missed"].includes(item.state),
   ).length;
 
   return (
-    <SafeAreaView className="flex-1 bg-brand-background" edges={["top", "left", "right"]}>
+    <SafeAreaView
+      className="flex-1 bg-brand-background"
+      edges={["top", "left", "right"]}
+    >
       <ScrollView
         contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
@@ -98,8 +121,12 @@ export default function PrimaryTaskDetailScreen() {
             <PrimaryCard>
               <View className="flex-row">
                 <View className="flex-1 items-center">
-                  <Text className="text-2xl font-bold text-brand-success">{completed}</Text>
-                  <Text className="text-[10px] font-semibold uppercase text-[#687572]">Done</Text>
+                  <Text className="text-2xl font-bold text-brand-success">
+                    {completed}
+                  </Text>
+                  <Text className="text-[10px] font-semibold uppercase text-[#687572]">
+                    Done
+                  </Text>
                 </View>
                 <View className="flex-1 items-center">
                   <Text
@@ -107,13 +134,19 @@ export default function PrimaryTaskDetailScreen() {
                   >
                     {missed}
                   </Text>
-                  <Text className="text-[10px] font-semibold uppercase text-[#687572]">Missed</Text>
+                  <Text className="text-[10px] font-semibold uppercase text-[#687572]">
+                    Missed
+                  </Text>
                 </View>
                 <View className="flex-1 items-center">
                   <Text className="text-2xl font-bold text-brand-navy">
-                    {resolved ? `${Math.round((completed / resolved) * 100)}%` : "—"}
+                    {resolved
+                      ? `${Math.round((completed / resolved) * 100)}%`
+                      : "—"}
                   </Text>
-                  <Text className="text-[10px] font-semibold uppercase text-[#687572]">Rate</Text>
+                  <Text className="text-[10px] font-semibold uppercase text-[#687572]">
+                    Rate
+                  </Text>
                 </View>
               </View>
             </PrimaryCard>
@@ -124,7 +157,8 @@ export default function PrimaryTaskDetailScreen() {
               </Text>
 
               {data.map((occurrence) => {
-                const state = STATE_LABEL[occurrence.state] || STATE_LABEL.scheduled;
+                const state =
+                  STATE_LABEL[occurrence.state] || STATE_LABEL.scheduled;
 
                 return (
                   <View
@@ -141,7 +175,10 @@ export default function PrimaryTaskDetailScreen() {
                         <Text className="text-sm font-semibold text-brand-text">
                           {dayLabel(occurrence.localDate)}
                         </Text>
-                        <Text className="text-xs font-semibold" style={{ color: state.colour }}>
+                        <Text
+                          className="text-xs font-semibold"
+                          style={{ color: state.colour }}
+                        >
                           {state.label}
                         </Text>
                       </View>
@@ -149,7 +186,9 @@ export default function PrimaryTaskDetailScreen() {
                       <Text className="mt-0.5 text-xs text-[#687572]">
                         {occurrence.completion
                           ? `${localTime(occurrence.completion.completedAt)} · ${
-                              occurrence.completion.timing === "late" ? "late" : "on time"
+                              occurrence.completion.timing === "late"
+                                ? "late"
+                                : "on time"
                             }`
                           : `Due ${localTime(occurrence.dueAt)}`}
                       </Text>
@@ -170,12 +209,21 @@ export default function PrimaryTaskDetailScreen() {
             </PrimaryCard>
 
             <PrimaryButton
+              label="Edit task"
+              icon="create-outline"
+              variant="secondary"
+              onPress={() =>
+                router.push(`/primary/edit-task?id=${id}` as never)
+              }
+            />
+
+            <PrimaryButton
               label="Record a voice reminder"
               icon="mic"
               variant="secondary"
               onPress={() =>
                 router.push(
-                  `/primary/voice-reminder?id=${id}&title=${encodeURIComponent(title || "")}` as never
+                  `/primary/voice-reminder?id=${id}&title=${encodeURIComponent(title || "")}` as never,
                 )
               }
             />

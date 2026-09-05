@@ -4,13 +4,13 @@ import { ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/app-icon";
+import { TimeWheelField } from "@/components/time-wheel-field";
 import {
   PrimaryButton,
   PrimaryCard,
   PrimaryHeader,
   primaryColors,
 } from "@/components/primary/primary-ui";
-import { ChoiceChip } from "@/components/secondary-ui";
 import { createSecondaryUser } from "@/services/api/care-connections";
 import { ApiClientError } from "@/services/api/client";
 
@@ -45,7 +45,9 @@ function FormField({
 }) {
   return (
     <View className="mb-4">
-      <Text className="mb-2 text-sm font-semibold text-brand-text">{label}</Text>
+      <Text className="mb-2 text-sm font-semibold text-brand-text">
+        {label}
+      </Text>
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -57,7 +59,9 @@ function FormField({
         className="min-h-12 rounded-xl border border-slate-200 px-4 text-base text-brand-text"
       />
       {error ? (
-        <Text className="mt-1 text-sm font-semibold text-brand-error">{error}</Text>
+        <Text className="mt-1 text-sm font-semibold text-brand-error">
+          {error}
+        </Text>
       ) : hint ? (
         <Text className="mt-1 text-xs text-[#687572]">{hint}</Text>
       ) : null}
@@ -88,18 +92,29 @@ function suggestUsername(fullName: string) {
  * must be changed at first login, so readability is the right trade-off here.
  */
 function generateTemporaryPassword() {
-  const words = ["Sun", "Rain", "Blue", "Green", "River", "Tree", "Cloud", "Star"];
+  const words = [
+    "Sun",
+    "Rain",
+    "Blue",
+    "Green",
+    "River",
+    "Tree",
+    "Cloud",
+    "Star",
+  ];
   const word = words[Math.floor(Math.random() * words.length)];
   const digits = String(Math.floor(1000 + Math.random() * 9000));
   return `${word}${digits}`;
 }
 
-const CHECK_IN_TIMES: [number, string][] = [
-  [420, "7:00 AM"],
-  [480, "8:00 AM"],
-  [540, "9:00 AM"],
-  [600, "10:00 AM"],
-];
+function formatTime(minutes: number) {
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+function parseTime(value: string) {
+  const [hours, minutes] = value.split(":").map(Number);
+  return hours * 60 + minutes;
+}
 
 export default function AddSecondaryScreen() {
   const [fullName, setFullName] = useState("");
@@ -119,11 +134,11 @@ export default function AddSecondaryScreen() {
     () =>
       Boolean(
         fullName.trim().length >= 2 &&
-          relationshipLabel.trim() &&
-          effectiveUsername.length >= 3 &&
-          !isSubmitting
+        relationshipLabel.trim() &&
+        effectiveUsername.length >= 3 &&
+        !isSubmitting,
       ),
-    [fullName, relationshipLabel, effectiveUsername, isSubmitting]
+    [fullName, relationshipLabel, effectiveUsername, isSubmitting],
   );
 
   const handleSubmit = async () => {
@@ -148,7 +163,8 @@ export default function AddSecondaryScreen() {
       router.replace({
         pathname: "/primary/add-secondary-success",
         params: {
-          name: response.data.connection.secondaryUser?.fullName || fullName.trim(),
+          name:
+            response.data.connection.secondaryUser?.fullName || fullName.trim(),
           username: effectiveUsername,
           password: response.data.temporaryPassword,
         },
@@ -166,7 +182,10 @@ export default function AddSecondaryScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-brand-background" edges={["top", "left", "right"]}>
+    <SafeAreaView
+      className="flex-1 bg-brand-background"
+      edges={["top", "left", "right"]}
+    >
       <ScrollView
         contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 32 }}
         keyboardShouldPersistTaps="handled"
@@ -228,8 +247,8 @@ export default function AddSecondaryScreen() {
               {temporaryPassword}
             </Text>
             <Text className="mt-2 text-xs leading-4 text-[#4E5668]">
-              Give this to them. They will be asked to choose their own password the first time
-              they sign in, so you will not know it afterwards.
+              Give this to them. They will be asked to choose their own password
+              the first time they sign in, so you will not know it afterwards.
             </Text>
           </View>
           {fieldErrors.temporaryPassword ? (
@@ -240,36 +259,31 @@ export default function AddSecondaryScreen() {
         </PrimaryCard>
 
         <PrimaryCard>
-          <Text className="mb-3 text-sm font-semibold text-brand-text">
-            What time should they check in each day?
-          </Text>
-          <View className="flex-row flex-wrap gap-2">
-            {CHECK_IN_TIMES.map(([value, label]) => (
-              <ChoiceChip
-                key={value}
-                label={label}
-                selected={checkInMinute === value}
-                onPress={() => setCheckInMinute(value)}
-              />
-            ))}
-          </View>
+          <TimeWheelField
+            label="What time should they check in each day?"
+            value={formatTime(checkInMinute)}
+            onChange={(value) => setCheckInMinute(parseTime(value))}
+          />
           <Text className="mt-3 text-xs leading-4 text-[#687572]">
-            You will be alerted if they have not checked in within an hour of this time. You can
-            change it later.
+            You will be alerted if they have not checked in within an hour of
+            this time. You can change it later.
           </Text>
         </PrimaryCard>
 
         <View className="flex-row gap-2 rounded-2xl bg-brand-aqua/40 p-4">
           <AppIcon name="lock-closed" size={18} color={primaryColors.navy} />
           <Text className="flex-1 text-xs leading-5 text-[#4E5668]">
-            They control what they share with you. By default you will see task status and
-            check-in summaries, but not anything they choose to keep private.
+            They control what they share with you. By default you will see task
+            status and check-in summaries, but not anything they choose to keep
+            private.
           </Text>
         </View>
 
         {error ? (
           <View className="rounded-2xl border border-brand-error/30 bg-brand-error/10 p-4">
-            <Text className="text-sm font-semibold text-brand-error">{error}</Text>
+            <Text className="text-sm font-semibold text-brand-error">
+              {error}
+            </Text>
           </View>
         ) : null}
 

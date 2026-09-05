@@ -73,7 +73,10 @@ function partitionByUrgency(occurrences, now = new Date()) {
 
 /* ------------------------------- aggregation ------------------------------ */
 
-async function countOccurrencesByState(assignedToUserId, { fromLocalDate, toLocalDate }) {
+async function countOccurrencesByState(
+  assignedToUserId,
+  { fromLocalDate, toLocalDate },
+) {
   const rows = await TaskOccurrence.aggregate([
     {
       $match: {
@@ -91,13 +94,18 @@ async function countOccurrencesByState(assignedToUserId, { fromLocalDate, toLoca
  * One care receiver's status card: today's task figures, check-in state,
  * streak, and anything needing attention.
  */
-async function buildPersonSummary(relationship, secondaryUser, { now = new Date() } = {}) {
+async function buildPersonSummary(
+  relationship,
+  secondaryUser,
+  { now = new Date() } = {},
+) {
   const schedule = await CheckInSchedule.findOne({
     secondaryUserId: relationship.secondaryUserId,
     enabled: true,
   });
 
-  const timezone = schedule?.timezone || secondaryUser?.profile?.timezone || "UTC";
+  const timezone =
+    schedule?.timezone || secondaryUser?.profile?.timezone || "UTC";
   const today = recurrence.currentLocalDate(timezone, now);
   const permissions = relationship.permissions || {};
 
@@ -137,7 +145,9 @@ async function buildPersonSummary(relationship, secondaryUser, { now = new Date(
       ...summariseOccurrences(counts),
       overdueNow: urgency.overdue.length,
       dueWithinHour: urgency.dueSoon.length,
-      nextDueAt: urgency.dueSoon[0]?.scheduledStartAt || urgency.later[0]?.scheduledStartAt,
+      nextDueAt:
+        urgency.dueSoon[0]?.scheduledStartAt ||
+        urgency.later[0]?.scheduledStartAt,
     };
   }
 
@@ -157,7 +167,10 @@ async function buildPersonSummary(relationship, secondaryUser, { now = new Date(
     const lastSubmitted = recent.find((item) => item.state === "submitted");
 
     let streak = 0;
-    let cursor = todayRecord?.state === "submitted" ? today : recurrence.addLocalDays(today, -1);
+    let cursor =
+      todayRecord?.state === "submitted"
+        ? today
+        : recurrence.addLocalDays(today, -1);
     while (streak < 365 && byDate.get(cursor)?.state === "submitted") {
       streak += 1;
       cursor = recurrence.addLocalDays(cursor, -1);
@@ -170,7 +183,8 @@ async function buildPersonSummary(relationship, secondaryUser, { now = new Date(
       lastCheckInAt: lastSubmitted?.submittedAt,
       lastCheckInLocalDate: lastSubmitted?.localDate,
       currentStreakDays: streak,
-      missedInLast30Days: recent.filter((item) => item.state === "missed").length,
+      missedInLast30Days: recent.filter((item) => item.state === "missed")
+        .length,
       scheduledTimeMinute: schedule?.timeMinute,
     };
   }
@@ -223,8 +237,8 @@ async function getCaregiverDashboard(actor, { now = new Date() } = {}) {
       await buildPersonSummary(
         relationship,
         usersById.get(String(relationship.secondaryUserId)),
-        { now }
-      )
+        { now },
+      ),
     );
   }
 
@@ -269,15 +283,19 @@ function rollUpTotals(people) {
 
     if (person.checkIn && !person.checkIn.withheld) {
       if (person.checkIn.todayState === "submitted") totals.checkedInToday += 1;
-      else if (person.checkIn.todayState === "missed") totals.missedCheckInToday += 1;
-      else if (person.checkIn.todayState === "scheduled") totals.awaitingCheckIn += 1;
+      else if (person.checkIn.todayState === "missed")
+        totals.missedCheckInToday += 1;
+      else if (person.checkIn.todayState === "scheduled")
+        totals.awaitingCheckIn += 1;
     }
 
     totals.openActivityAlerts += person.activityAlerts?.length || 0;
     if (person.needsAttention) totals.peopleNeedingAttention += 1;
   }
 
-  totals.completionRate = resolved ? Number((completed / resolved).toFixed(3)) : null;
+  totals.completionRate = resolved
+    ? Number((completed / resolved).toFixed(3))
+    : null;
   return totals;
 }
 
@@ -288,8 +306,13 @@ function rollUpTotals(people) {
  * "how am I performing".
  */
 async function getSecondaryHome(actor, { now = new Date() } = {}) {
-  const schedule = await CheckInSchedule.findOne({ secondaryUserId: actor.userId, enabled: true });
-  const user = await User.findById(actor.userId).select("profile.fullName profile.timezone");
+  const schedule = await CheckInSchedule.findOne({
+    secondaryUserId: actor.userId,
+    enabled: true,
+  });
+  const user = await User.findById(actor.userId).select(
+    "profile.fullName profile.timezone",
+  );
   const timezone = schedule?.timezone || user?.profile?.timezone || "UTC";
   const today = recurrence.currentLocalDate(timezone, now);
 
@@ -300,7 +323,29 @@ async function getSecondaryHome(actor, { now = new Date() } = {}) {
     .sort({ scheduledStartAt: 1 })
     .select("state dueAt scheduledStartAt snapshot completion snoozedUntil");
 
-  const checkIn = await CheckIn.findOne({ secondaryUserId: actor.userId, localDate: today });
+  const checkIn = await CheckIn.findOne({
+    secondaryUserId: actor.userId,
+    localDate: today,
+  });
+  const recentCheckIns = await CheckIn.find({
+    secondaryUserId: actor.userId,
+    localDate: { $lte: today },
+  })
+    .sort({ localDate: -1 })
+    .limit(365)
+    .select("localDate state");
+  const submittedDates = new Set(
+    recentCheckIns
+      .filter((item) => item.state === "submitted")
+      .map((item) => item.localDate),
+  );
+  let currentStreakDays = 0;
+  let streakDate =
+    checkIn?.state === "submitted" ? today : recurrence.addLocalDays(today, -1);
+  while (currentStreakDays < 365 && submittedDates.has(streakDate)) {
+    currentStreakDays += 1;
+    streakDate = recurrence.addLocalDays(streakDate, -1);
+  }
 
   const remaining = occurrences.filter((item) => item.state === "scheduled");
   const done = occurrences.filter((item) => item.state === "completed").length;
@@ -321,11 +366,20 @@ async function getSecondaryHome(actor, { now = new Date() } = {}) {
             dueAt: remaining[0].dueAt,
           }
         : null,
+      topTasks: remaining.slice(0, 3).map((item) => ({
+        id: String(item._id),
+        title: item.snapshot?.title,
+        category: item.snapshot?.category,
+        scheduledStartAt: item.scheduledStartAt,
+        dueAt: item.dueAt,
+        snoozedUntil: item.snoozedUntil,
+      })),
     },
     checkIn: {
       done: checkIn?.state === "submitted",
       state: checkIn?.state || "not_scheduled",
       dueAt: checkIn?.dueAt,
+      currentStreakDays,
     },
   };
 }

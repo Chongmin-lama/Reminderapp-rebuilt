@@ -88,6 +88,11 @@ module.exports = Object.freeze({
     min: 60,
     max: 3600,
   }),
+  jwtRememberedTtlSeconds: readInteger(
+    "JWT_REMEMBERED_TTL_SECONDS",
+    30 * 24 * 60 * 60,
+    { min: 3600, max: 365 * 24 * 60 * 60 },
+  ),
   jwtIssuer: process.env.JWT_ISSUER || "carecheck-api",
   jwtAudience: process.env.JWT_AUDIENCE || "carecheck-mobile",
   loginWindowMinutes: readInteger("LOGIN_WINDOW_MINUTES", 15, {

@@ -2,6 +2,7 @@ const authService = require("../services/auth.service");
 const userService = require("../services/user.service");
 const env = require("../config/env");
 const {
+  validateUnifiedLogin,
   validatePrimaryLogin,
   validateSecondaryLogin,
   validateAdminLogin,
@@ -16,6 +17,12 @@ function requestContext(req) {
 async function loginPrimary(req, res) {
   const input = validatePrimaryLogin(req.body);
   const result = await authService.loginPrimary(input, requestContext(req));
+  res.json({ data: result });
+}
+
+async function loginUnified(req, res) {
+  const input = validateUnifiedLogin(req.body);
+  const result = await authService.loginUnified(input, requestContext(req));
   res.json({ data: result });
 }
 
@@ -62,6 +69,7 @@ async function updateCurrentUser(req, res) {
 }
 
 module.exports = {
+  loginUnified,
   loginPrimary,
   loginSecondary,
   loginAdmin,

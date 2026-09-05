@@ -1,9 +1,17 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 
 import { ApiClientError, setUnauthorizedHandler } from "@/services/api/client";
 import {
   fetchCurrentUser,
+  login as loginRequest,
   loginAdmin as loginAdminRequest,
   loginPrimary as loginPrimaryRequest,
   loginSecondary as loginSecondaryRequest,
@@ -16,6 +24,7 @@ import {
 } from "@/services/auth/session-storage";
 import type {
   LoginAdminInput,
+  LoginInput,
   LoginPrimaryInput,
   LoginSecondaryInput,
   SafeUser,
@@ -41,6 +50,7 @@ type AuthContextValue = {
   sessionExpired: boolean;
   dismissSessionExpired: () => void;
   signInPrimary: (input: LoginPrimaryInput) => Promise<SafeUser>;
+  signIn: (input: LoginInput) => Promise<SafeUser>;
   signInSecondary: (input: LoginSecondaryInput) => Promise<SafeUser>;
   signInAdmin: (input: LoginAdminInput) => Promise<SafeUser>;
   signOut: () => Promise<void>;
@@ -69,7 +79,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("restoring");
   const [user, setUser] = useState<SafeUser | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
-  const [accessTokenExpiresAtMs, setAccessTokenExpiresAtMs] = useState<number | null>(null);
+  const [accessTokenExpiresAtMs, setAccessTokenExpiresAtMs] = useState<
+    number | null
+  >(null);
 
   const endLocalSession = useCallback(async () => {
     await clearAccessToken();
@@ -83,20 +95,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionExpired(true);
   }, [endLocalSession]);
 
-  const applySession = useCallback(async (
-    accessToken: string,
-    nextUser: SafeUser,
-    expiresInSeconds: number
-  ) => {
-    await saveAccessToken(accessToken);
-    // This server-provided value is part of the login contract. Using it here
-    // makes the idle-session timer work consistently on every mobile runtime.
-    setAccessTokenExpiresAtMs(Date.now() + expiresInSeconds * 1000);
-    setSessionExpired(false);
-    setUser(nextUser);
-    setStatus("authenticated");
-    return nextUser;
-  }, []);
+  const applySession = useCallback(
+    async (
+      accessToken: string,
+      nextUser: SafeUser,
+      expiresInSeconds: number,
+      rememberMe = true,
+    ) => {
+      await saveAccessToken(accessToken, rememberMe);
+      // This server-provided value is part of the login contract. Using it here
+      // makes the idle-session timer work consistently on every mobile runtime.
+      setAccessTokenExpiresAtMs(Date.now() + expiresInSeconds * 1000);
+      setSessionExpired(false);
+      setUser(nextUser);
+      setStatus("authenticated");
+      return nextUser;
+    },
+    [],
+  );
 
   const signOut = useCallback(async () => {
     try {
@@ -161,10 +177,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return applySession(
         response.data.tokens.accessToken,
         response.data.user,
-        response.data.tokens.expiresInSeconds
+        response.data.tokens.expiresInSeconds,
       );
     },
-    [applySession]
+    [applySession],
+  );
+
+  const signIn = useCallback(
+    async (input: LoginInput) => {
+      const response = await loginRequest(input);
+      return applySession(
+        response.data.tokens.accessToken,
+        response.data.user,
+        response.data.tokens.expiresInSeconds,
+        input.rememberMe !== false,
+      );
+    },
+    [applySession],
   );
 
   const signInSecondary = useCallback(
@@ -173,10 +202,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return applySession(
         response.data.tokens.accessToken,
         response.data.user,
-        response.data.tokens.expiresInSeconds
+        response.data.tokens.expiresInSeconds,
       );
     },
-    [applySession]
+    [applySession],
   );
 
   const signInAdmin = useCallback(
@@ -185,10 +214,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return applySession(
         response.data.tokens.accessToken,
         response.data.user,
-        response.data.tokens.expiresInSeconds
+        response.data.tokens.expiresInSeconds,
       );
     },
-    [applySession]
+    [applySession],
   );
 
   const value = useMemo<AuthContextValue>(
@@ -200,12 +229,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionExpired,
       dismissSessionExpired: () => setSessionExpired(false),
       signInPrimary,
+      signIn,
       signInSecondary,
       signInAdmin,
       signOut,
       refresh,
     }),
-    [status, user, sessionExpired, signInPrimary, signInSecondary, signInAdmin, signOut, refresh]
+    [
+      status,
+      user,
+      sessionExpired,
+      signIn,
+      signInPrimary,
+      signInSecondary,
+      signInAdmin,
+      signOut,
+      refresh,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

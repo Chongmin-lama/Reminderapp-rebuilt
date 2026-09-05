@@ -8,7 +8,7 @@ const auditService = require("./audit.service");
 
 const dummyPasswordHash = bcrypt.hash(
   "carecheck-dummy-password",
-  env.bcryptRounds
+  env.bcryptRounds,
 );
 
 async function writeLoginAudit({ user, role, requestId, ip, result, reason }) {
@@ -48,9 +48,7 @@ async function recordFailedLogin(user, role, now) {
       { $lte: ["$auth.lockedUntil", now] },
     ],
   };
-  const lockUntil = new Date(
-    now.getTime() + env.loginLockMinutes * 60 * 1000
-  );
+  const lockUntil = new Date(now.getTime() + env.loginLockMinutes * 60 * 1000);
 
   await User.updateOne(
     {
@@ -83,25 +81,18 @@ async function recordFailedLogin(user, role, now) {
           "auth.lockedUntil": {
             $cond: [
               {
-                $gte: [
-                  "$auth.failedLoginAttempts",
-                  env.loginMaxFailures,
-                ],
+                $gte: ["$auth.failedLoginAttempts", env.loginMaxFailures],
               },
               lockUntil,
               {
-                $cond: [
-                  expiredLockExpression,
-                  "$$REMOVE",
-                  "$auth.lockedUntil",
-                ],
+                $cond: [expiredLockExpression, "$$REMOVE", "$auth.lockedUntil"],
               },
             ],
           },
         },
       },
     ],
-    { updatePipeline: true, timestamps: false }
+    { updatePipeline: true, timestamps: false },
   );
 }
 
@@ -109,22 +100,24 @@ function invalidCredentialsError(identifierLabel) {
   return new ApiError(
     401,
     "INVALID_CREDENTIALS",
-    `The ${identifierLabel} or password is incorrect.`
+    `The ${identifierLabel} or password is incorrect.`,
   );
 }
 
-async function loginForRole({ role, identifierFilter, identifierLabel, input, context }) {
+async function finishLogin({
+  user,
+  role,
+  identifierLabel,
+  input,
+  context,
+  rememberMe = false,
+}) {
   const now = new Date();
-  const user = await User.findOne({
-    role,
-    ...identifierFilter,
-  }).select("+auth.passwordHash");
-
   const passwordHash = user?.auth?.passwordHash || (await dummyPasswordHash);
   const passwordMatches = await bcrypt.compare(input.password, passwordHash);
 
   const loginIsLocked = Boolean(
-    user?.auth?.lockedUntil && user.auth.lockedUntil > now
+    user?.auth?.lockedUntil && user.auth.lockedUntil > now,
   );
 
   if (!user || !passwordMatches) {
@@ -142,7 +135,7 @@ async function loginForRole({ role, identifierFilter, identifierLabel, input, co
   if (loginIsLocked) {
     const retryAfterSeconds = Math.max(
       1,
-      Math.ceil((user.auth.lockedUntil.getTime() - now.getTime()) / 1000)
+      Math.ceil((user.auth.lockedUntil.getTime() - now.getTime()) / 1000),
     );
     await writeLoginAudit({
       user,
@@ -156,7 +149,7 @@ async function loginForRole({ role, identifierFilter, identifierLabel, input, co
       "LOGIN_TEMPORARILY_LOCKED",
       "Login is temporarily locked. Wait before trying again.",
       undefined,
-      { retryAfterSeconds }
+      { retryAfterSeconds },
     );
   }
 
@@ -171,7 +164,7 @@ async function loginForRole({ role, identifierFilter, identifierLabel, input, co
     throw new ApiError(
       403,
       "ACCOUNT_UNAVAILABLE",
-      "This account is not available for login."
+      "This account is not available for login.",
     );
   }
 
@@ -194,7 +187,7 @@ async function loginForRole({ role, identifierFilter, identifierLabel, input, co
       },
       $unset: { "auth.lockedUntil": 1 },
     },
-    { new: true }
+    { new: true },
   );
 
   if (!authenticatedUser) {
@@ -208,7 +201,7 @@ async function loginForRole({ role, identifierFilter, identifierLabel, input, co
     throw new ApiError(
       403,
       "ACCOUNT_UNAVAILABLE",
-      "This account is not available for login."
+      "This account is not available for login.",
     );
   }
 
@@ -223,11 +216,55 @@ async function loginForRole({ role, identifierFilter, identifierLabel, input, co
   return {
     user: toSafeUser(authenticatedUser),
     tokens: {
-      accessToken: createAccessToken(authenticatedUser),
+      accessToken: createAccessToken(authenticatedUser, {
+        ttlSeconds: rememberMe
+          ? env.jwtRememberedTtlSeconds
+          : env.jwtAccessTtlSeconds,
+      }),
       tokenType: "Bearer",
-      expiresInSeconds: env.jwtAccessTtlSeconds,
+      expiresInSeconds: rememberMe
+        ? env.jwtRememberedTtlSeconds
+        : env.jwtAccessTtlSeconds,
     },
   };
+}
+
+async function loginForRole({
+  role,
+  identifierFilter,
+  identifierLabel,
+  input,
+  context,
+}) {
+  const user = await User.findOne({ role, ...identifierFilter }).select(
+    "+auth.passwordHash",
+  );
+  return finishLogin({ user, role, identifierLabel, input, context });
+}
+
+async function loginUnified(input, context) {
+  const identifierField = {
+    email: "profile.emailNormalized",
+    phone: "profile.phoneE164",
+    username: "profile.usernameNormalized",
+  }[input.identifierType];
+  const role = input.identifierType === "username" ? "secondary" : undefined;
+  const user = await User.findOne({
+    ...(role ? { role } : {}),
+    [identifierField]: input.identifier,
+  }).select("+auth.passwordHash");
+
+  return finishLogin({
+    user,
+    role:
+      user?.role ||
+      role ||
+      (input.identifierType === "email" ? "admin" : "primary"),
+    identifierLabel: input.identifierType,
+    input,
+    context,
+    rememberMe: input.rememberMe,
+  });
 }
 
 async function loginPrimary(input, context) {
@@ -287,11 +324,19 @@ async function logout(actor, context) {
  * Bumping credentialVersion retires every access token issued before this
  * moment, so a password change genuinely ends other sessions.
  */
-async function changeOwnPassword({ currentPassword, newPassword }, actor, context) {
+async function changeOwnPassword(
+  { currentPassword, newPassword },
+  actor,
+  context,
+) {
   const user = await User.findById(actor.userId).select("+auth.passwordHash");
 
   if (!user) {
-    throw new ApiError(401, "INVALID_TOKEN", "Your session is not valid. Please log in again.");
+    throw new ApiError(
+      401,
+      "INVALID_TOKEN",
+      "Your session is not valid. Please log in again.",
+    );
   }
 
   const matches = await bcrypt.compare(currentPassword, user.auth.passwordHash);
@@ -309,15 +354,25 @@ async function changeOwnPassword({ currentPassword, newPassword }, actor, contex
       metadata: { reason: "current_password_incorrect" },
     });
 
-    throw new ApiError(400, "CURRENT_PASSWORD_INCORRECT", "Your current password is incorrect.", {
-      currentPassword: "This password is incorrect.",
-    });
+    throw new ApiError(
+      400,
+      "CURRENT_PASSWORD_INCORRECT",
+      "Your current password is incorrect.",
+      {
+        currentPassword: "This password is incorrect.",
+      },
+    );
   }
 
   if (await bcrypt.compare(newPassword, user.auth.passwordHash)) {
-    throw new ApiError(400, "PASSWORD_REUSED", "Choose a password you have not used before.", {
-      newPassword: "Choose a different password.",
-    });
+    throw new ApiError(
+      400,
+      "PASSWORD_REUSED",
+      "Choose a password you have not used before.",
+      {
+        newPassword: "Choose a different password.",
+      },
+    );
   }
 
   const now = new Date();
@@ -352,6 +407,7 @@ async function changeOwnPassword({ currentPassword, newPassword }, actor, contex
 }
 
 module.exports = {
+  loginUnified,
   loginPrimary,
   loginSecondary,
   loginAdmin,

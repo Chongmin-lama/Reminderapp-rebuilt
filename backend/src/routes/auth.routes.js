@@ -29,6 +29,13 @@ router.post(
 );
 
 router.post(
+  "/login",
+  primaryLoginIpLimiter,
+  primaryLoginAccountLimiter,
+  authController.loginUnified,
+);
+
+router.post(
   "/primary/login",
   primaryLoginIpLimiter,
   primaryLoginAccountLimiter,

@@ -1,11 +1,14 @@
 import { useEffect } from "react";
 import * as Application from "expo-application";
 import * as Device from "expo-device";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
 import { registerDevice } from "@/services/api/devices";
+import { listOccurrences } from "@/services/api/tasks";
 import { useAuth } from "@/services/auth/auth-context";
+import type { TaskOccurrence } from "@/types/api";
 
 /**
  * Registers this installation once the user is signed in.
@@ -17,6 +20,81 @@ import { useAuth } from "@/services/auth/auth-context";
  */
 
 const INSTALLATION_KEY = "carecheck.installationId";
+type NotificationsModule = typeof import("expo-notifications");
+let notificationsModule: NotificationsModule | null = null;
+
+async function loadNotifications() {
+  notificationsModule ??= await import("expo-notifications");
+  return notificationsModule;
+}
+
+export async function scheduleLocalSnoozeReminder({
+  occurrenceId,
+  title,
+  snoozedUntil,
+}: Pick<TaskOccurrence, "id" | "title" | "snoozedUntil">) {
+  if (!snoozedUntil) return;
+  const Notifications = await loadNotifications();
+
+  const date = new Date(snoozedUntil);
+  if (date.getTime() <= Date.now()) return;
+
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: title || "CareCheck reminder",
+      body: "Your snoozed reminder is due now.",
+      sound: "default",
+      data: { taskOccurrenceId: occurrenceId, snoozed: true },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date,
+      ...(Platform.OS === "android" ? { channelId: "carecheck" } : {}),
+    },
+  });
+}
+
+async function scheduleLocalTaskReminders(
+  occurrences: TaskOccurrence[],
+  now = Date.now(),
+) {
+  const Notifications = await loadNotifications();
+  await Notifications.cancelAllScheduledNotificationsAsync();
+
+  for (const occurrence of occurrences) {
+    if (occurrence.state !== "scheduled") continue;
+
+    const reminders = [
+      {
+        date: new Date(occurrence.snoozedUntil || occurrence.scheduledStartAt),
+        body: occurrence.snoozedUntil
+          ? "Your reminder was snoozed. It is time now."
+          : "It is time to start this task.",
+      },
+      {
+        date: new Date(occurrence.dueAt),
+        body: "This task is due now and may be marked missed if it is not completed.",
+      },
+    ];
+
+    for (const reminder of reminders) {
+      if (reminder.date.getTime() <= now) continue;
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: occurrence.title || "CareCheck reminder",
+          body: reminder.body,
+          sound: "default",
+          data: { taskOccurrenceId: occurrence.id },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: reminder.date,
+          ...(Platform.OS === "android" ? { channelId: "carecheck" } : {}),
+        },
+      });
+    }
+  }
+}
 
 export async function getInstallationId(): Promise<string> {
   if (Platform.OS === "web") return "web-installation-placeholder";
@@ -33,7 +111,7 @@ export async function getInstallationId(): Promise<string> {
 }
 
 export function useDeviceRegistration() {
-  const { status } = useAuth();
+  const { status, role } = useAuth();
 
   useEffect(() => {
     if (status !== "authenticated") return;
@@ -42,8 +120,48 @@ export function useDeviceRegistration() {
 
     (async () => {
       try {
+        const runningInExpoGo =
+          Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+        if (runningInExpoGo) return;
+
+        const Notifications = await loadNotifications();
+        Notifications.setNotificationHandler({
+          handleNotification: async () => ({
+            shouldShowBanner: true,
+            shouldShowList: true,
+            shouldPlaySound: true,
+            shouldSetBadge: true,
+          }),
+        });
+
+        if (Platform.OS === "android") {
+          await Notifications.setNotificationChannelAsync("carecheck", {
+            name: "CareCheck reminders",
+            importance: Notifications.AndroidImportance.HIGH,
+            vibrationPattern: [0, 250, 250, 250],
+            sound: "default",
+          });
+        }
+
+        const permissions = await Notifications.getPermissionsAsync();
+        let finalStatus = permissions.status;
+        if (finalStatus !== "granted") {
+          const requested = await Notifications.requestPermissionsAsync();
+          finalStatus = requested.status;
+        }
+
         const installationId = await getInstallationId();
         if (cancelled) return;
+
+        let expoPushToken: string | undefined;
+        if (finalStatus === "granted" && Device.isDevice && !runningInExpoGo) {
+          const projectId =
+            Constants.expoConfig?.extra?.eas?.projectId ||
+            Constants.easConfig?.projectId;
+          if (projectId) {
+            expoPushToken = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+          }
+        }
 
         await registerDevice({
           installationId,
@@ -55,7 +173,16 @@ export function useDeviceRegistration() {
           osVersion: Device.osVersion || undefined,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || undefined,
           appVersion: Application.nativeApplicationVersion || undefined,
+          expoPushToken,
         });
+
+        if (role === "secondary" && finalStatus === "granted") {
+          const today = new Date().toISOString().slice(0, 10);
+          const response = await listOccurrences({ localDate: today });
+          if (!cancelled) {
+            await scheduleLocalTaskReminders(response.data.occurrences);
+          }
+        }
       } catch {
         // Registration is best-effort. Losing it costs push notifications, not
         // access to the app.
@@ -65,5 +192,5 @@ export function useDeviceRegistration() {
     return () => {
       cancelled = true;
     };
-  }, [status]);
+  }, [role, status]);
 }

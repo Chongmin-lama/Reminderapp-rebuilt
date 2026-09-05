@@ -5,7 +5,10 @@ import { Stack } from "expo-router";
 import { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
 import { Pressable, Text, View } from "react-native";
-import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/app-icon";
 import { AccessibilityProvider } from "@/services/accessibility/accessibility-context";
@@ -58,7 +61,9 @@ function AppShell() {
         >
           <AppIcon name="warning-outline" size={22} color="#BA4642" />
           <View className="ml-3 flex-1">
-            <Text className="text-base font-bold text-brand-text">Session expired</Text>
+            <Text className="text-base font-bold text-brand-text">
+              Session expired
+            </Text>
             <Text className="mt-0.5 text-sm leading-5 text-[#4E5668]">
               Please log in again to continue.
             </Text>

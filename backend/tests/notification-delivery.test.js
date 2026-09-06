@@ -23,7 +23,9 @@ test("quiet hours are off by default", () => {
 });
 
 test("a same-day quiet window suppresses only inside its range", () => {
-  const preferences = { quietHours: { enabled: true, startMinute: 540, endMinute: 720 } };
+  const preferences = {
+    quietHours: { enabled: true, startMinute: 540, endMinute: 720 },
+  };
 
   assert.equal(notificationService.isWithinQuietHours(preferences, 600), true); // 10:00
   assert.equal(notificationService.isWithinQuietHours(preferences, 480), false); // 08:00
@@ -32,7 +34,9 @@ test("a same-day quiet window suppresses only inside its range", () => {
 
 test("an overnight quiet window wrapping past midnight works in both halves", () => {
   // 22:00 -> 07:00, the realistic setting for an elderly user.
-  const preferences = { quietHours: { enabled: true, startMinute: 1320, endMinute: 420 } };
+  const preferences = {
+    quietHours: { enabled: true, startMinute: 1320, endMinute: 420 },
+  };
 
   assert.equal(notificationService.isWithinQuietHours(preferences, 1380), true); // 23:00
   assert.equal(notificationService.isWithinQuietHours(preferences, 120), true); // 02:00
@@ -46,7 +50,7 @@ test("the in-app record is always written even when push is disabled", () => {
   // Otherwise the notification list silently loses history.
   const delivery = notificationService.resolveDelivery(
     recipient({ channel: "email", missedCheckIns: true }),
-    "missed_check_in"
+    "missed_check_in",
   );
 
   assert.ok(delivery.channels.includes("in_app"));
@@ -57,23 +61,29 @@ test("the in-app record is always written even when push is disabled", () => {
 test("a disabled preference suppresses the notification entirely", () => {
   const delivery = notificationService.resolveDelivery(
     recipient({ missedCheckIns: false }),
-    "missed_check_in"
+    "missed_check_in",
   );
 
   assert.equal(delivery, null);
 });
 
 test("disabling one alert type does not disable the others", () => {
-  const preferences = recipient({ missedCheckIns: false, missedImportantTasks: true });
+  const preferences = recipient({
+    missedCheckIns: false,
+    missedImportantTasks: true,
+  });
 
-  assert.equal(notificationService.resolveDelivery(preferences, "missed_check_in"), null);
+  assert.equal(
+    notificationService.resolveDelivery(preferences, "missed_check_in"),
+    null,
+  );
   assert.ok(notificationService.resolveDelivery(preferences, "missed_task"));
 });
 
 test("both channels are used when the preference asks for both", () => {
   const delivery = notificationService.resolveDelivery(
     recipient({ channel: "both", missedImportantTasks: true }),
-    "missed_task"
+    "missed_task",
   );
 
   assert.deepEqual(delivery.channels.sort(), ["email", "in_app", "push"]);
@@ -98,7 +108,7 @@ test("quiet hours defer outbound channels but still record in-app", () => {
       quietHours: { enabled: true, startMinute: 1320, endMinute: 420 },
     }),
     "missed_task",
-    { now }
+    { now },
   );
 
   assert.deepEqual(delivery.channels, ["in_app"]);
@@ -109,16 +119,16 @@ test("the dailySummary object preference is read from its enabled flag", () => {
   assert.equal(
     notificationService.resolveDelivery(
       recipient({ dailySummary: { enabled: false } }),
-      "daily_summary"
+      "daily_summary",
     ),
-    null
+    null,
   );
 
   assert.ok(
     notificationService.resolveDelivery(
       recipient({ dailySummary: { enabled: true } }),
-      "daily_summary"
-    )
+      "daily_summary",
+    ),
   );
 });
 
@@ -131,10 +141,15 @@ test("a notification kind with no preference switch is always delivered", () => 
 
 /* ----------------------------- push transport ----------------------------- */
 
-const { isExpoPushToken } = require("../src/services/transports/expo-push.transport");
+const {
+  isExpoPushToken,
+} = require("../src/services/transports/expo-push.transport");
 
 test("only well-formed Expo push tokens are accepted", () => {
-  assert.equal(isExpoPushToken("ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]"), true);
+  assert.equal(
+    isExpoPushToken("ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]"),
+    true,
+  );
   assert.equal(isExpoPushToken("ExpoPushToken[abc123]"), true);
   assert.equal(isExpoPushToken("not-a-token"), false);
   assert.equal(isExpoPushToken(""), false);
@@ -143,5 +158,8 @@ test("only well-formed Expo push tokens are accepted", () => {
 
 test("the email transport reports an honest failure rather than a false success", async () => {
   const { sendEmail } = require("../src/services/transports/email.transport");
-  await assert.rejects(sendEmail(), (error) => error.code === "transport_not_configured");
+  await assert.rejects(
+    sendEmail(),
+    (error) => error.code === "transport_not_configured",
+  );
 });

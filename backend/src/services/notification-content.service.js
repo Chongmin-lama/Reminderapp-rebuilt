@@ -66,7 +66,7 @@ function firstName(fullName) {
 function applyPrivacyMode(content, { hidePreviews }) {
   if (!hidePreviews) return content;
   return {
-    title: "CareCheck",
+    title: "Careminder",
     safePreview: "You have a new update. Open the app to see it.",
   };
 }

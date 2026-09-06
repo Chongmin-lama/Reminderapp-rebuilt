@@ -41,7 +41,7 @@ export async function scheduleLocalSnoozeReminder({
 
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: title || "CareCheck reminder",
+      title: title || "Careminder reminder",
       body: "Your snoozed reminder is due now.",
       sound: "default",
       data: { taskOccurrenceId: occurrenceId, snoozed: true },
@@ -81,7 +81,7 @@ async function scheduleLocalTaskReminders(
       if (reminder.date.getTime() <= now) continue;
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: occurrence.title || "CareCheck reminder",
+          title: occurrence.title || "Careminder reminder",
           body: reminder.body,
           sound: "default",
           data: { taskOccurrenceId: occurrence.id },
@@ -136,7 +136,7 @@ export function useDeviceRegistration() {
 
         if (Platform.OS === "android") {
           await Notifications.setNotificationChannelAsync("carecheck", {
-            name: "CareCheck reminders",
+            name: "Careminder reminders",
             importance: Notifications.AndroidImportance.HIGH,
             vibrationPattern: [0, 250, 250, 250],
             sound: "default",

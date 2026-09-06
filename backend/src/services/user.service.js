@@ -108,8 +108,8 @@ async function createPrimaryUser(input) {
   try {
     await sendEmail({
       to: input.email,
-      subject: "Verify your CareCheck account",
-      text: `Your CareCheck verification code is ${otp}. It expires in ${env.otpExpiryMinutes} minutes.`,
+      subject: "Verify your Careminder account",
+      text: `Your Careminder verification code is ${otp}. It expires in ${env.otpExpiryMinutes} minutes.`,
     });
   } catch {
     await User.deleteOne({ _id: user._id, status: "pending_verification" });

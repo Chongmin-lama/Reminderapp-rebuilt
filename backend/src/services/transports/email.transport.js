@@ -28,7 +28,7 @@ async function sendEmail({ notification, email, to, subject, text } = {}) {
   return getTransporter().sendMail({
     from: env.smtpFrom,
     to: recipient,
-    subject: subject || notification?.title || "CareCheck notification",
+    subject: subject || notification?.title || "Careminder notification",
     text: text || notification?.safePreview,
   });
 }

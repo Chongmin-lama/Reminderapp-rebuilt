@@ -1,9 +1,6 @@
 const app = require("./app");
 const env = require("./config/env");
-const {
-  connectDatabase,
-  disconnectDatabase,
-} = require("./config/database");
+const { connectDatabase, disconnectDatabase } = require("./config/database");
 const { startScheduler, stopScheduler } = require("./jobs/scheduler");
 
 async function startServer() {
@@ -25,7 +22,7 @@ async function startServer() {
     throw error;
   }
 
-  console.log(`CareCheck API listening on http://${env.host}:${env.port}`);
+  console.log(`Careminder API listening on http://${env.host}:${env.port}`);
 
   // Background monitoring: missed check-ins and missed tasks are detected
   // without anyone opening a screen. Disabled during tests.

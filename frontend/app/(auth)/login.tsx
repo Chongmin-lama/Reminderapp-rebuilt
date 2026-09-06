@@ -83,7 +83,7 @@ export default function LoginScreen() {
               <AppIcon name="heart" size={36} color="#FFFFFF" />
             </View>
             <Text className="mt-6 text-center text-3xl font-semibold text-brand-text">
-              Log in to CareCheck
+              Log in to Careminder
             </Text>
             <Text className="mt-2 text-center text-base leading-6 text-[#687572]">
               Use your email, phone number, or username.

@@ -172,6 +172,8 @@ export type CareParticipant = {
   status: UserStatus;
   mustChangePassword: boolean;
   lastLoginAt?: string;
+  phone?: string;
+  dateOfBirth?: string;
 };
 
 export type CareConnection = {
@@ -193,6 +195,8 @@ export type CareConnection = {
     status: UserStatus;
     mustChangePassword: boolean;
     lastLoginAt?: string;
+    phone?: string;
+    dateOfBirth?: string;
   };
   checkInSchedule?: {
     id: string;

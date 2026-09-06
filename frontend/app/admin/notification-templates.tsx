@@ -167,16 +167,16 @@ export default function NotificationTemplatesScreen() {
       </AdminCard>
 
       <AdminButton
-        label="Save template"
+        label="Templates are read-only"
         icon="save-outline"
-        disabled={!title.trim() || !body.trim()}
-        onPress={() =>
-          Alert.alert(
-            "Not editable yet",
-            "Notification templates are stored in system settings. Editing them from the app is not implemented; change them in the database for now.",
-          )
-        }
+        disabled={true}
+        onPress={() => {}}
       />
+      <View className="mt-2 rounded-xl bg-blue-50 p-3">
+        <Text className="text-center text-sm leading-5 text-brand-navy">
+          Notification templates are stored in system settings. Editing them from the app is not available.
+        </Text>
+      </View>
       <View className="mt-3">
         <AdminButton
           label="Send preview"

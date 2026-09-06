@@ -89,8 +89,8 @@ export default function AdminSettingsScreen() {
   const saveSettings = () => {
     setHasChanges(false);
     Alert.alert(
-      "Not saved",
-      "Editing system settings from the app is not implemented. These values are read from the database; change them there for now.",
+      "Settings are read-only",
+      "System settings can be viewed here but are managed in the database. Contact your system administrator to change them.",
     );
   };
 
@@ -281,25 +281,16 @@ export default function AdminSettingsScreen() {
       </AdminCard>
 
       <AdminButton
-        label={hasChanges ? "Save changes" : "Settings saved"}
+        label="Settings are read-only"
         icon="save-outline"
         onPress={saveSettings}
-        disabled={!hasChanges}
+        disabled={true}
       />
-      <Pressable
-        onPress={() =>
-          Alert.alert(
-            "Not available yet",
-            "A settings change history is not implemented.",
-          )
-        }
-        className="mt-3 min-h-12 flex-row items-center justify-center gap-2"
-      >
-        <AppIcon name="history" size={19} color={adminColors.navy} />
-        <Text className="font-semibold text-brand-navy">
-          View settings change history
+      <View className="mt-2 rounded-xl bg-blue-50 p-3">
+        <Text className="text-center text-sm leading-5 text-brand-navy">
+          System settings are loaded from the database. Editing them from the app is not available. Contact your system administrator to change these values.
         </Text>
-      </Pressable>
+      </View>
     </AdminScreen>
   );
 }

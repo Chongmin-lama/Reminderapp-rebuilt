@@ -13,6 +13,7 @@ const dashboardRoutes = require("./routes/dashboard.routes");
 const reportRoutes = require("./routes/report.routes");
 const deviceRoutes = require("./routes/device.routes");
 const adminRoutes = require("./routes/admin.routes");
+const supportRoutes = require("./routes/support.routes");
 const {
   requestContext,
   notFound,
@@ -74,6 +75,7 @@ app.use("/api/v1/dashboard", dashboardRoutes);
 app.use("/api/v1/reports", reportRoutes);
 app.use("/api/v1/devices", deviceRoutes);
 app.use("/api/v1/admin", adminRoutes);
+app.use("/api/v1/support", supportRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

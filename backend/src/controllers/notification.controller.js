@@ -32,4 +32,32 @@ async function markAllRead(req, res) {
   res.json({ data: result });
 }
 
-module.exports = { listNotifications, markRead, markAllRead };
+async function sendSupportMessage(req, res) {
+  const body = req.body;
+  if (!body || typeof body.message !== "string" || !body.message.trim()) {
+    const ApiError = require("../utils/api-error");
+    throw new ApiError(400, "VALIDATION_ERROR", "Some fields are invalid.", {
+      message: "A non-empty message is required.",
+    });
+  }
+  if (body.message.trim().length > 120) {
+    const ApiError = require("../utils/api-error");
+    throw new ApiError(400, "VALIDATION_ERROR", "Some fields are invalid.", {
+      message: "Message must be 120 characters or fewer.",
+    });
+  }
+
+  if (req.auth.role !== "primary") {
+    const ApiError = require("../utils/api-error");
+    throw new ApiError(403, "FORBIDDEN", "Only caregivers can send support messages.");
+  }
+
+  const result = await service.sendSupportMessage(
+    req.auth.userId,
+    body.secondaryUserId,
+    body.message.trim(),
+  );
+  res.status(201).json({ data: result });
+}
+
+module.exports = { listNotifications, markRead, markAllRead, sendSupportMessage };

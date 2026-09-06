@@ -76,6 +76,16 @@ async function getAccessibility(req, res) {
   res.json({ data: { accessibility } });
 }
 
+async function updateSecondaryProfile(req, res) {
+  const result = await service.updateSecondaryProfile(
+    req.params.relationshipId,
+    req.body,
+    req.auth,
+    requestContext(req)
+  );
+  res.json({ data: result });
+}
+
 module.exports = {
   createSecondaryUser,
   listConnections,
@@ -84,4 +94,5 @@ module.exports = {
   updateStatus,
   resetSecondaryPassword,
   getAccessibility,
+  updateSecondaryProfile,
 };

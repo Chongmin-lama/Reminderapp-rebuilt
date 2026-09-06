@@ -59,3 +59,23 @@ export async function resetSecondaryPassword(
     { method: "POST", body: JSON.stringify({ temporaryPassword }) }
   );
 }
+
+export async function updateSecondaryProfile(
+  relationshipId: string,
+  input: {
+    fullName?: string;
+    phone?: string;
+    dateOfBirth?: string;
+    relationshipLabel?: string;
+  }
+) {
+  return requestJson<{
+    data: {
+      secondaryUser: { id: string; fullName: string; phone?: string; dateOfBirth?: string };
+      relationshipLabel: string;
+    };
+  }>(`/api/v1/care-connections/${relationshipId}/secondary-profile`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}

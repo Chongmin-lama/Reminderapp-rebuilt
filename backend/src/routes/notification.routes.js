@@ -11,5 +11,6 @@ router.use(requireAuth, requirePasswordChanged);
 router.get("/", controller.listNotifications);
 router.post("/read-all", controller.markAllRead);
 router.post("/:notificationId/read", controller.markRead);
+router.post("/support-message", controller.sendSupportMessage);
 
 module.exports = router;

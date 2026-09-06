@@ -38,3 +38,29 @@ export async function fetchCheckInStatus(secondaryUserId: string) {
     method: "GET",
   });
 }
+
+export async function updateCheckInSchedule(
+  secondaryUserId: string,
+  input: {
+    timeMinute?: number;
+    reminderLeadMinutes?: number;
+    missedAfterMinutes?: number;
+    missedAlertEnabled?: boolean;
+  }
+) {
+  return requestJson<{
+    data: {
+      schedule: {
+        id: string;
+        timeMinute: number;
+        reminderLeadMinutes: number;
+        missedAfterMinutes: number;
+        missedAlertEnabled: boolean;
+        timezone: string;
+      };
+    };
+  }>(`/api/v1/check-ins/schedule/${secondaryUserId}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}

@@ -314,12 +314,78 @@ async function markAllRead(recipientUserId) {
   return { updated: result.modifiedCount };
 }
 
+/**
+ * Sends a short supportive message from a caregiver to their care receiver.
+ *
+ * The message appears in the Secondary user's notification inbox. It is
+ * intentionally limited to 120 characters so a lock-screen preview shows the
+ * full text without truncation.
+ */
+async function sendSupportMessage(caregiverUserId, secondaryUserId, message) {
+  const CareRelationship = require("../models/care-relationship.model");
+  const ApiError = require("../utils/api-error");
+
+  if (!secondaryUserId) {
+    // Find the most recently active connection for this caregiver.
+    const relationship = await CareRelationship.findOne({
+      primaryUserId: caregiverUserId,
+      status: "active",
+    }).sort({ createdAt: -1 });
+
+    if (!relationship) {
+      throw new ApiError(
+        404,
+        "NO_CONNECTION",
+        "No active care connection found.",
+      );
+    }
+
+    return sendSupportMessage(caregiverUserId, String(relationship.secondaryUserId), message);
+  }
+
+  const relationship = await CareRelationship.findOne({
+    primaryUserId: caregiverUserId,
+    secondaryUserId,
+    status: "active",
+  });
+
+  if (!relationship) {
+    throw new ApiError(
+      404,
+      "CONNECTION_NOT_FOUND",
+      "This care connection does not exist or is not active.",
+    );
+  }
+
+  const now = new Date();
+  const dedupeKey = `support_message:${caregiverUserId}:${secondaryUserId}:${Math.floor(now.getTime() / 60000)}`;
+
+  const caregiver = await User.findById(caregiverUserId).select("profile.fullName");
+  const senderName = caregiver?.profile?.fullName?.split(" ")[0] ?? "Your caregiver";
+
+  const result = await createNotification({
+    recipientUserId: secondaryUserId,
+    actorUserId: caregiverUserId,
+    relationshipId: relationship._id,
+    kind: "support_message",
+    dedupeKey,
+    build: () => ({
+      title: `A message from ${senderName}`,
+      safePreview: message,
+    }),
+    now,
+  });
+
+  return { sent: true, duplicate: result?.duplicate ?? false };
+}
+
 module.exports = {
   createNotification,
   processQueuedDeliveries,
   listForRecipient,
   markRead,
   markAllRead,
+  sendSupportMessage,
   resolveDelivery,
   isWithinQuietHours,
   toNotificationView,

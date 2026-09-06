@@ -23,6 +23,14 @@ router.post(
 
 router.get("/:relationshipId", requirePasswordChanged, controller.getConnection);
 
+// Primary user updating the secondary user's profile details.
+router.patch(
+  "/:relationshipId/secondary-profile",
+  requireRole("primary"),
+  requirePasswordChanged,
+  controller.updateSecondaryProfile
+);
+
 // Owner-controlled: the service refuses this for a Primary caller.
 router.patch(
   "/:relationshipId/permissions",

@@ -432,6 +432,87 @@ async function getAccessibility(secondaryUserId, actor) {
   );
 }
 
+/**
+ * A caregiver (Primary user) can update basic profile fields on a Secondary
+ * user they own. Limited to fullName, relationshipLabel, phone, and dateOfBirth.
+ * Username and password go through dedicated credential-management paths.
+ */
+async function updateSecondaryProfile(relationshipId, body, actor, context) {
+  const { relationship } = await accessControl.requireRelationshipById(
+    relationshipId,
+    actor,
+    {},
+  );
+
+  if (relationship.careRole !== "owner") {
+    throw new ApiError(
+      403,
+      "OWNER_ONLY",
+      "Only the owner of this care connection can update the care receiver's profile.",
+    );
+  }
+
+  const secondaryUser = await User.findById(relationship.secondaryUserId).select(
+    "role status profile createdByUserId __v",
+  );
+  if (!secondaryUser || secondaryUser.status === "deleted") {
+    accessControl.denyAsNotFound();
+  }
+
+  const allowed = ["fullName", "phone", "dateOfBirth"];
+  const updates = {};
+  for (const field of allowed) {
+    if (body[field] !== undefined) updates[field] = body[field];
+  }
+
+  const profilePathByField = {
+    fullName: "fullName",
+    phone: "phoneE164",
+    dateOfBirth: "dateOfBirth",
+  };
+  for (const [field, profilePath] of Object.entries(profilePathByField)) {
+    if (updates[field] !== undefined) {
+      secondaryUser.set(`profile.${profilePath}`, updates[field] || undefined);
+    }
+  }
+
+  if (body.relationshipLabel !== undefined) {
+    if (typeof body.relationshipLabel !== "string" || !body.relationshipLabel.trim()) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Some fields are invalid.", {
+        relationshipLabel: "Relationship label is required.",
+      });
+    }
+    relationship.relationshipLabel = body.relationshipLabel.trim();
+    await relationship.save();
+  }
+
+  await secondaryUser.save();
+
+  await auditService.record({
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "care_connection.update_secondary_profile",
+    targetType: "user",
+    targetId: secondaryUser._id,
+    result: "success",
+    requestId: context.requestId,
+    ip: context.ip,
+    metadata: { changed: Object.keys(updates).join(",") },
+  });
+
+  return {
+    secondaryUser: {
+      id: String(secondaryUser._id),
+      fullName: secondaryUser.profile.fullName,
+      phone: secondaryUser.profile.phoneE164,
+      dateOfBirth: secondaryUser.profile.dateOfBirth
+        ? new Date(secondaryUser.profile.dateOfBirth).toISOString().slice(0, 10)
+        : undefined,
+    },
+    relationshipLabel: relationship.relationshipLabel,
+  };
+}
+
 module.exports = {
   createSecondaryUser,
   listConnections,
@@ -440,6 +521,7 @@ module.exports = {
   updateStatus,
   resetSecondaryPassword,
   getAccessibility,
+  updateSecondaryProfile,
   toConnectionView,
   CONSENT_POLICY_VERSION,
 };

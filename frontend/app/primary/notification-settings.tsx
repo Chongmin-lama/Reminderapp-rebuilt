@@ -1,7 +1,11 @@
 import { AppIcon } from "@/components/app-icon";
 import { TimeWheelField } from "@/components/time-wheel-field";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, Switch, Text, View } from "react-native";
+
+import { updateCurrentUser } from "@/services/api/auth";
+import { ApiClientError } from "@/services/api/client";
+import { useAuth } from "@/services/auth/auth-context";
 
 import {
   PrimaryButton,
@@ -13,7 +17,7 @@ import {
   type PrimaryIconName,
 } from "@/components/primary/primary-ui";
 
-type NotificationChannel = "Push" | "Email" | "Both";
+type NotificationChannel = "push" | "email" | "both";
 
 function ToggleSetting({
   icon,
@@ -33,12 +37,8 @@ function ToggleSetting({
       <View className="flex-row items-center gap-3">
         <PrimaryIcon name={icon} />
         <View className="flex-1 pr-1">
-          <Text className="text-base font-semibold text-brand-text">
-            {title}
-          </Text>
-          <Text className="mt-1 text-sm leading-5 text-[#687572]">
-            {subtitle}
-          </Text>
+          <Text className="text-base font-semibold text-brand-text">{title}</Text>
+          <Text className="mt-1 text-sm leading-5 text-[#687572]">{subtitle}</Text>
         </View>
         <Switch
           accessibilityLabel={title}
@@ -53,19 +53,59 @@ function ToggleSetting({
 }
 
 export default function NotificationSettingsScreen() {
-  const [missedTasks, setMissedTasks] = useState(true);
-  const [incompleteTasks, setIncompleteTasks] = useState(true);
-  const [missedCheckIns, setMissedCheckIns] = useState(true);
-  const [patterns, setPatterns] = useState(false);
-  const [dailySummary, setDailySummary] = useState(true);
-  const [quietHours, setQuietHours] = useState(true);
-  const [channel, setChannel] = useState<NotificationChannel>("Both");
-  const [summaryTime, setSummaryTime] = useState("20:00");
+  const { user, refresh } = useAuth();
+  const prefs = user?.notificationPreferences;
+
+  const [missedTasks, setMissedTasks] = useState(prefs?.missedImportantTasks ?? true);
+  const [incompleteTasks, setIncompleteTasks] = useState(prefs?.incompleteTasks ?? true);
+  const [missedCheckIns, setMissedCheckIns] = useState(prefs?.missedCheckIns ?? true);
+  const [patterns, setPatterns] = useState(prefs?.patternAlerts ?? false);
+  const [channel, setChannel] = useState<NotificationChannel>(
+    (prefs?.channel as NotificationChannel) ?? "both",
+  );
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  // Stay in sync if the user object refreshes.
+  useEffect(() => {
+    if (prefs) {
+      setMissedTasks(prefs.missedImportantTasks ?? true);
+      setIncompleteTasks(prefs.incompleteTasks ?? true);
+      setMissedCheckIns(prefs.missedCheckIns ?? true);
+      setPatterns(prefs.patternAlerts ?? false);
+      setChannel((prefs.channel as NotificationChannel) ?? "both");
+    }
+  }, [prefs]);
 
   const markChanged = (update: () => void) => {
     update();
     setSaved(false);
+  };
+
+  const saveSettings = async () => {
+    setSaving(true);
+    setSaved(false);
+    setErrorMessage("");
+    try {
+      await updateCurrentUser({
+        notificationPreferences: {
+          missedImportantTasks: missedTasks,
+          incompleteTasks,
+          missedCheckIns,
+          patternAlerts: patterns,
+          channel,
+        },
+      });
+      await refresh();
+      setSaved(true);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof ApiClientError ? err.message : "Could not save settings.",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -82,14 +122,19 @@ export default function NotificationSettingsScreen() {
           accessibilityRole="alert"
           className="mb-3 flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-green-100 p-4"
         >
-          <AppIcon
-            name="checkmark-circle"
-            size={24}
-            color={primaryColors.success}
-          />
+          <AppIcon name="checkmark-circle" size={24} color={primaryColors.success} />
           <Text className="flex-1 font-bold text-brand-text">
             Notification preferences saved.
           </Text>
+        </View>
+      ) : null}
+
+      {errorMessage ? (
+        <View
+          accessibilityRole="alert"
+          className="mb-3 rounded-2xl border border-brand-error/30 bg-red-50 p-4"
+        >
+          <Text className="font-bold text-brand-error">{errorMessage}</Text>
         </View>
       ) : null}
 
@@ -127,7 +172,7 @@ export default function NotificationSettingsScreen() {
       <ToggleSetting
         icon="happy-outline"
         title="Missed daily check-in"
-        subtitle="Alert me if the daily check-in is not submitted by 8:30 PM"
+        subtitle="Alert me if the daily check-in is not submitted"
         value={missedCheckIns}
         onChange={(value) => markChanged(() => setMissedCheckIns(value))}
       />
@@ -143,67 +188,37 @@ export default function NotificationSettingsScreen() {
         Delivery
       </Text>
       <PrimaryCard>
-        <Text className="text-base font-semibold text-brand-text">
-          Alert channel
-        </Text>
+        <Text className="text-base font-semibold text-brand-text">Alert channel</Text>
         <Text className="mt-1 text-sm leading-5 text-[#687572]">
           Choose where care alerts should arrive.
         </Text>
         <View className="mt-4 flex-row gap-2">
-          {(["Push", "Email", "Both"] as NotificationChannel[]).map(
-            (option) => {
-              const selected = channel === option;
-              return (
-                <Pressable
-                  key={option}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  onPress={() => markChanged(() => setChannel(option))}
-                  className={`min-h-12 flex-1 items-center justify-center rounded-2xl border px-2 ${
-                    selected
-                      ? "border-brand-navy bg-brand-aqua"
-                      : "border-black bg-white"
-                  }`}
-                >
-                  <Text className="font-semibold text-brand-text">
-                    {option}
-                  </Text>
-                </Pressable>
-              );
-            },
-          )}
+          {(["push", "email", "both"] as NotificationChannel[]).map((option) => {
+            const selected = channel === option;
+            const label = { push: "Push", email: "Email", both: "Both" }[option];
+            return (
+              <Pressable
+                key={option}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                onPress={() => markChanged(() => setChannel(option))}
+                className={`min-h-12 flex-1 items-center justify-center rounded-2xl border px-2 ${
+                  selected ? "border-brand-navy bg-brand-aqua" : "border-black bg-white"
+                }`}
+              >
+                <Text className="font-semibold text-brand-text">{label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
       </PrimaryCard>
 
-      <ToggleSetting
-        icon="moon-outline"
-        title="Quiet hours"
-        subtitle="Silence non-urgent updates from 10:00 PM to 7:00 AM"
-        value={quietHours}
-        onChange={(value) => markChanged(() => setQuietHours(value))}
-      />
-      <ToggleSetting
-        icon="calendar-outline"
-        title="Daily summary"
-        subtitle="Receive one summary of completed, pending and missed tasks"
-        value={dailySummary}
-        onChange={(value) => markChanged(() => setDailySummary(value))}
-      />
-
-      {dailySummary ? (
-        <PrimaryCard>
-          <TimeWheelField
-            label="Daily summary time"
-            value={summaryTime}
-            onChange={(value) => markChanged(() => setSummaryTime(value))}
-          />
-        </PrimaryCard>
-      ) : null}
-
       <PrimaryButton
-        label="Save notification settings"
+        label={saving ? "Saving…" : "Save notification settings"}
         icon="checkmark"
-        onPress={() => setSaved(true)}
+        onPress={saveSettings}
+        busy={saving}
+        disabled={saving}
       />
     </PrimaryScreen>
   );

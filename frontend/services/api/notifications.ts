@@ -23,3 +23,13 @@ export async function markAllNotificationsRead() {
     method: "POST",
   });
 }
+
+export async function sendSupportMessage(input: {
+  message: string;
+  secondaryUserId?: string;
+}) {
+  return requestJson<{ data: { sent: boolean; duplicate: boolean } }>(
+    "/api/v1/notifications/support-message",
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}

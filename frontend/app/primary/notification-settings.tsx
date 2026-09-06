@@ -59,7 +59,7 @@ export default function NotificationSettingsScreen() {
   const [patterns, setPatterns] = useState(false);
   const [dailySummary, setDailySummary] = useState(true);
   const [quietHours, setQuietHours] = useState(true);
-  const [channel, setChannel] = useState<NotificationChannel>("Push");
+  const [channel, setChannel] = useState<NotificationChannel>("Both");
   const [summaryTime, setSummaryTime] = useState("20:00");
   const [saved, setSaved] = useState(false);
 

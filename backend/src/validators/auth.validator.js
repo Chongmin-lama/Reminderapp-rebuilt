@@ -202,10 +202,25 @@ function validateChangePassword(body) {
   return { currentPassword: body.currentPassword, newPassword };
 }
 
+function validatePrimaryEmailVerification(body) {
+  const errors = {};
+  requirePlainBody(body);
+  rejectUnknownKeys(body, new Set(["email", "otp"]), errors);
+
+  const email = normalizeEmail(body.email, errors, { required: true });
+  if (typeof body.otp !== "string" || !/^\d{6}$/.test(body.otp.trim())) {
+    addError(errors, "otp", "Enter the six-digit code from your email.");
+  }
+
+  throwIfErrors(errors);
+  return { email, otp: body.otp.trim() };
+}
+
 module.exports = {
   validateUnifiedLogin,
   validatePrimaryLogin,
   validateSecondaryLogin,
   validateAdminLogin,
   validateChangePassword,
+  validatePrimaryEmailVerification,
 };

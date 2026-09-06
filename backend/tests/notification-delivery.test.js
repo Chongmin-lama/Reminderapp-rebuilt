@@ -79,6 +79,15 @@ test("both channels are used when the preference asks for both", () => {
   assert.deepEqual(delivery.channels.sort(), ["email", "in_app", "push"]);
 });
 
+test("primary users receive outbound alerts by email and push by default", () => {
+  const delivery = notificationService.resolveDelivery(
+    recipient({ missedImportantTasks: true }),
+    "missed_task",
+  );
+
+  assert.deepEqual(delivery.channels.sort(), ["email", "in_app", "push"]);
+});
+
 test("quiet hours defer outbound channels but still record in-app", () => {
   // 02:00 Kathmandu, inside a 22:00-07:00 quiet window.
   const now = new Date("2026-06-01T20:15:00Z");

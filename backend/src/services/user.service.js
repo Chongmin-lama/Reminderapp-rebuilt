@@ -1,8 +1,11 @@
 const bcrypt = require("bcryptjs");
+const crypto = require("node:crypto");
 const mongoose = require("mongoose");
 const env = require("../config/env");
 const User = require("../models/user.model");
+const OtpRecord = require("../models/otp-record.model");
 const ApiError = require("../utils/api-error");
+const { sendEmail } = require("./transports/email.transport");
 
 function ensureObjectId(value) {
   if (!mongoose.isValidObjectId(value)) {
@@ -65,12 +68,9 @@ function toSafeUser(user) {
 
 async function createPrimaryUser(input) {
   if (bcrypt.truncates(input.password)) {
-    throw new ApiError(
-      400,
-      "VALIDATION_ERROR",
-      "Some fields are invalid.",
-      { password: "Password must not exceed 72 UTF-8 bytes." }
-    );
+    throw new ApiError(400, "VALIDATION_ERROR", "Some fields are invalid.", {
+      password: "Password must not exceed 72 UTF-8 bytes.",
+    });
   }
 
   const now = new Date();
@@ -84,7 +84,7 @@ async function createPrimaryUser(input) {
   if (input.email !== undefined) profile.emailNormalized = input.email;
   const user = new User({
     role: "primary",
-    status: "active",
+    status: "pending_verification",
     profile,
     auth: {
       passwordHash,
@@ -94,6 +94,80 @@ async function createPrimaryUser(input) {
     notificationPreferences: input.notificationPreferences,
   });
 
+  await user.save();
+
+  const otp = crypto.randomInt(100000, 1000000).toString();
+  await OtpRecord.create({
+    userId: user._id,
+    purpose: "primary_email_verification",
+    targetNormalized: input.email,
+    otpHash: await bcrypt.hash(otp, env.bcryptRounds),
+    expiresAt: new Date(Date.now() + env.otpExpiryMinutes * 60 * 1000),
+  });
+
+  try {
+    await sendEmail({
+      to: input.email,
+      subject: "Verify your CareCheck account",
+      text: `Your CareCheck verification code is ${otp}. It expires in ${env.otpExpiryMinutes} minutes.`,
+    });
+  } catch {
+    await User.deleteOne({ _id: user._id, status: "pending_verification" });
+    await OtpRecord.deleteMany({ userId: user._id });
+    throw new ApiError(
+      503,
+      "EMAIL_DELIVERY_UNAVAILABLE",
+      "We could not send the verification email. Please try again later.",
+    );
+  }
+
+  return toSafeUser(user);
+}
+
+async function verifyPrimaryEmail({ email, otp }) {
+  const user = await User.findOne({
+    role: "primary",
+    status: "pending_verification",
+    "profile.emailNormalized": email,
+  });
+  if (!user) {
+    throw new ApiError(
+      400,
+      "VERIFICATION_FAILED",
+      "The code is invalid or expired.",
+    );
+  }
+
+  const record = await OtpRecord.findOne({
+    userId: user._id,
+    purpose: "primary_email_verification",
+    targetNormalized: email,
+    consumedAt: { $exists: false },
+    expiresAt: { $gt: new Date() },
+  }).select("+otpHash");
+
+  if (!record || record.attemptCount >= record.maxAttempts) {
+    throw new ApiError(
+      400,
+      "VERIFICATION_FAILED",
+      "The code is invalid or expired.",
+    );
+  }
+
+  if (!(await bcrypt.compare(otp, record.otpHash))) {
+    record.attemptCount += 1;
+    await record.save();
+    throw new ApiError(
+      400,
+      "VERIFICATION_FAILED",
+      "The code is invalid or expired.",
+    );
+  }
+
+  record.verifiedAt = new Date();
+  record.consumedAt = new Date();
+  await record.save();
+  user.status = "active";
   await user.save();
   return toSafeUser(user);
 }
@@ -110,7 +184,7 @@ async function listUsers(options) {
     throw new ApiError(
       400,
       "INCLUDE_DELETED_REQUIRED",
-      "Set includeDeleted=true to request deleted users."
+      "Set includeDeleted=true to request deleted users.",
     );
   }
   if (options.status) {
@@ -216,14 +290,16 @@ async function updateUser(userId, input) {
     throw new ApiError(
       409,
       "VERSION_CONFLICT",
-      "This user changed since it was last loaded. Refresh and try again."
+      "This user changed since it was last loaded. Refresh and try again.",
     );
   }
 
   const allowedFields = roleAllowedUpdateFields(user.role);
-  const requestedFields = Object.keys(input).filter((field) => field !== "version");
+  const requestedFields = Object.keys(input).filter(
+    (field) => field !== "version",
+  );
   const disallowedFields = requestedFields.filter(
-    (field) => !allowedFields.has(field)
+    (field) => !allowedFields.has(field),
   );
 
   if (disallowedFields.length > 0) {
@@ -235,17 +311,25 @@ async function updateUser(userId, input) {
         disallowedFields.map((field) => [
           field,
           `This field cannot be changed for a ${user.role} user.`,
-        ])
-      )
+        ]),
+      ),
     );
   }
 
-  if (user.role === "primary" && input.phone === undefined && requestedFields.includes("phone")) {
+  if (
+    user.role === "primary" &&
+    input.phone === undefined &&
+    requestedFields.includes("phone")
+  ) {
     throw new ApiError(400, "VALIDATION_ERROR", "Some fields are invalid.", {
       phone: "Primary users require a phone number.",
     });
   }
-  if (user.role === "primary" && input.email === undefined && requestedFields.includes("email")) {
+  if (
+    user.role === "primary" &&
+    input.email === undefined &&
+    requestedFields.includes("email")
+  ) {
     throw new ApiError(400, "VALIDATION_ERROR", "Some fields are invalid.", {
       email: "Primary users require an email address.",
     });
@@ -259,7 +343,11 @@ async function updateUser(userId, input) {
       username: "Secondary users require a username.",
     });
   }
-  if (user.role === "admin" && input.email === undefined && requestedFields.includes("email")) {
+  if (
+    user.role === "admin" &&
+    input.email === undefined &&
+    requestedFields.includes("email")
+  ) {
     throw new ApiError(400, "VALIDATION_ERROR", "Some fields are invalid.", {
       email: "Admin users require an email address.",
     });
@@ -284,7 +372,7 @@ async function updateUser(userId, input) {
     applyNestedPatch(
       user,
       "notificationPreferences",
-      input.notificationPreferences
+      input.notificationPreferences,
     );
   }
 
@@ -297,12 +385,14 @@ async function readDeletionPolicy() {
     .collection("systemSettings")
     .findOne(
       { key: "global" },
-      { projection: { deletedAccountRetentionDays: 1, version: 1 } }
+      { projection: { deletedAccountRetentionDays: 1, version: 1 } },
     );
 
   const configuredDays = settings?.deletedAccountRetentionDays;
   const validConfiguredDays =
-    Number.isInteger(configuredDays) && configuredDays >= 1 && configuredDays <= 3650;
+    Number.isInteger(configuredDays) &&
+    configuredDays >= 1 &&
+    configuredDays <= 3650;
 
   return {
     days: validConfiguredDays
@@ -315,10 +405,7 @@ async function readDeletionPolicy() {
 async function revokeUserDomainAccess(user, now) {
   const relationships = mongoose.connection.collection("careRelationships");
   const relationshipFilter = {
-    $or: [
-      { primaryUserId: user._id },
-      { secondaryUserId: user._id },
-    ],
+    $or: [{ primaryUserId: user._id }, { secondaryUserId: user._id }],
   };
   const relationshipRows = await relationships
     .find(relationshipFilter, { projection: { _id: 1 } })
@@ -335,7 +422,7 @@ async function revokeUserDomainAccess(user, now) {
           revokeReason: "security",
           updatedAt: now,
         },
-      }
+      },
     ),
     mongoose.connection.collection("devices").updateMany(
       { userId: user._id, status: "active" },
@@ -345,7 +432,7 @@ async function revokeUserDomainAccess(user, now) {
           revokedAt: now,
           updatedAt: now,
         },
-      }
+      },
     ),
     relationships.updateMany(
       { ...relationshipFilter, status: { $ne: "revoked" } },
@@ -356,7 +443,7 @@ async function revokeUserDomainAccess(user, now) {
           "consent.revokedAt": now,
           updatedAt: now,
         },
-      }
+      },
     ),
     mongoose.connection.collection("tasks").updateMany(
       {
@@ -369,14 +456,14 @@ async function revokeUserDomainAccess(user, now) {
           archivedAt: now,
           updatedAt: now,
         },
-      }
+      },
     ),
     mongoose.connection.collection("taskOccurrences").updateMany(
       {
         relationshipId: relationshipScopedFilter,
         state: "scheduled",
       },
-      { $set: { state: "cancelled", updatedAt: now } }
+      { $set: { state: "cancelled", updatedAt: now } },
     ),
     mongoose.connection.collection("checkInSchedules").updateMany(
       {
@@ -392,16 +479,18 @@ async function revokeUserDomainAccess(user, now) {
           disabledAt: now,
           updatedAt: now,
         },
-      }
+      },
     ),
   ];
 
   if (user.role === "secondary") {
     cleanupOperations.push(
-      mongoose.connection.collection("checkIns").updateMany(
-        { secondaryUserId: user._id, state: "scheduled" },
-        { $set: { state: "cancelled", updatedAt: now } }
-      )
+      mongoose.connection
+        .collection("checkIns")
+        .updateMany(
+          { secondaryUserId: user._id, state: "scheduled" },
+          { $set: { state: "cancelled", updatedAt: now } },
+        ),
     );
   }
 
@@ -421,8 +510,7 @@ async function deleteUser(userId) {
     const policy = await readDeletionPolicy();
     user.deletionRequestedAt ||= now;
     user.purgeAt ||= new Date(
-      user.deletionRequestedAt.getTime() +
-        policy.days * 24 * 60 * 60 * 1000
+      user.deletionRequestedAt.getTime() + policy.days * 24 * 60 * 60 * 1000,
     );
     user.retentionPolicyVersion ||= policy.version;
   }
@@ -449,6 +537,7 @@ async function deleteUser(userId) {
 
 module.exports = {
   createPrimaryUser,
+  verifyPrimaryEmail,
   listUsers,
   getUserById,
   updateUser,

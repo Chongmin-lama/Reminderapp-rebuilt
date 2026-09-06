@@ -53,6 +53,17 @@ export async function registerPrimary(input: RegisterPrimaryInput) {
   });
 }
 
+export async function verifyPrimaryEmail(input: { email: string; otp: string }) {
+  return requestJson<{ data: { user: SafeUser } }>(
+    "/api/v1/auth/primary/verify-email",
+    {
+      method: "POST",
+      authenticated: false,
+      body: JSON.stringify(input),
+    },
+  );
+}
+
 export async function loginPrimary(input: LoginPrimaryInput) {
   return requestJson<LoginPrimaryResponse>("/api/v1/auth/primary/login", {
     method: "POST",

@@ -51,7 +51,7 @@ const profileSchema = new mongoose.Schema(
     },
     avatarAssetId: { type: mongoose.Schema.Types.ObjectId, ref: "MediaAsset" },
   },
-  { _id: false, strict: "throw" }
+  { _id: false, strict: "throw" },
 );
 
 const authSchema = new mongoose.Schema(
@@ -65,7 +65,7 @@ const authSchema = new mongoose.Schema(
     lockedUntil: { type: Date },
     lastLoginAt: { type: Date },
   },
-  { _id: false, strict: "throw" }
+  { _id: false, strict: "throw" },
 );
 
 const notificationPreferencesSchema = new mongoose.Schema(
@@ -77,7 +77,7 @@ const notificationPreferencesSchema = new mongoose.Schema(
     channel: {
       type: String,
       enum: ["push", "email", "both"],
-      default: "push",
+      default: "both",
     },
     quietHours: {
       enabled: { type: Boolean, default: false },
@@ -91,7 +91,7 @@ const notificationPreferencesSchema = new mongoose.Schema(
     newLoginAlerts: { type: Boolean, default: true },
     hidePrivateNotificationPreviews: { type: Boolean, default: true },
   },
-  { _id: false, strict: "throw" }
+  { _id: false, strict: "throw" },
 );
 
 const userSchema = new mongoose.Schema(
@@ -106,6 +106,7 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: [
         "active",
+        "pending_verification",
         "login_disabled",
         "suspended",
         "deletion_requested",
@@ -136,7 +137,7 @@ const userSchema = new mongoose.Schema(
     timestamps: true,
     strict: "throw",
     optimisticConcurrency: true,
-  }
+  },
 );
 
 userSchema.index(
@@ -144,14 +145,14 @@ userSchema.index(
   {
     unique: true,
     partialFilterExpression: { "profile.phoneE164": { $type: "string" } },
-  }
+  },
 );
 userSchema.index(
   { "profile.emailNormalized": 1 },
   {
     unique: true,
     partialFilterExpression: { "profile.emailNormalized": { $type: "string" } },
-  }
+  },
 );
 userSchema.index(
   { "profile.usernameNormalized": 1 },
@@ -160,21 +161,21 @@ userSchema.index(
     partialFilterExpression: {
       "profile.usernameNormalized": { $type: "string" },
     },
-  }
+  },
 );
 userSchema.index({ role: 1, status: 1, createdAt: -1 });
 userSchema.index({ createdByUserId: 1, role: 1, status: 1 });
 
 userSchema.pre("validate", function validateRoleLoginIdentifier() {
   const profile = this.profile || {};
-  const requiredIdentifiers = {
-    primary: [
-      ["phoneE164", "Primary users require a phone number."],
-      ["emailNormalized", "Primary users require an email address."],
-    ],
-    secondary: [["usernameNormalized", "Secondary users require a username."]],
-    admin: [["emailNormalized", "Admin users require an email address."]],
-  }[this.role] || [];
+  const requiredIdentifiers =
+    {
+      primary: [["emailNormalized", "Primary users require an email address."]],
+      secondary: [
+        ["usernameNormalized", "Secondary users require a username."],
+      ],
+      admin: [["emailNormalized", "Admin users require an email address."]],
+    }[this.role] || [];
 
   for (const [field, message] of requiredIdentifiers) {
     if (!profile[field]) {
@@ -185,7 +186,7 @@ userSchema.pre("validate", function validateRoleLoginIdentifier() {
   if (this.role !== "secondary" && profile.dateOfBirth) {
     this.invalidate(
       "profile.dateOfBirth",
-      "Date of birth is only stored for Secondary users."
+      "Date of birth is only stored for Secondary users.",
     );
   }
 });

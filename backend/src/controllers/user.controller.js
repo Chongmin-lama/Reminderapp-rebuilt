@@ -5,6 +5,9 @@ const {
   validateUpdateUser,
   validateListUsersQuery,
 } = require("../validators/user.validator");
+const {
+  validatePrimaryEmailVerification,
+} = require("../validators/auth.validator");
 const ApiError = require("../utils/api-error");
 
 async function createPrimaryUser(req, res) {
@@ -14,7 +17,13 @@ async function createPrimaryUser(req, res) {
   res
     .status(201)
     .location(`/api/v1/users/${user.id}`)
-    .json({ data: { user } });
+    .json({ data: { user, verificationRequired: true } });
+}
+
+async function verifyPrimaryEmail(req, res) {
+  const input = validatePrimaryEmailVerification(req.body);
+  const user = await userService.verifyPrimaryEmail(input);
+  res.json({ data: { user } });
 }
 
 async function listUsers(req, res) {
@@ -29,7 +38,7 @@ async function listUsers(req, res) {
 
 async function getUser(req, res) {
   const unknownQueryFields = Object.keys(req.query).filter(
-    (field) => field !== "includeDeleted"
+    (field) => field !== "includeDeleted",
   );
   if (unknownQueryFields.length > 0) {
     throw new ApiError(
@@ -37,8 +46,11 @@ async function getUser(req, res) {
       "VALIDATION_ERROR",
       "Some fields are invalid.",
       Object.fromEntries(
-        unknownQueryFields.map((field) => [field, "This field is not allowed."])
-      )
+        unknownQueryFields.map((field) => [
+          field,
+          "This field is not allowed.",
+        ]),
+      ),
     );
   }
 
@@ -46,12 +58,9 @@ async function getUser(req, res) {
     req.query.includeDeleted !== undefined &&
     !["true", "false"].includes(req.query.includeDeleted)
   ) {
-    throw new ApiError(
-      400,
-      "VALIDATION_ERROR",
-      "Some fields are invalid.",
-      { includeDeleted: "Use true or false." }
-    );
+    throw new ApiError(400, "VALIDATION_ERROR", "Some fields are invalid.", {
+      includeDeleted: "Use true or false.",
+    });
   }
 
   const user = await userService.getUserById(req.params.userId, {
@@ -73,6 +82,7 @@ async function deleteUser(req, res) {
 
 module.exports = {
   createPrimaryUser,
+  verifyPrimaryEmail,
   listUsers,
   getUser,
   updateUser,

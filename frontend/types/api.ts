@@ -52,13 +52,13 @@ export type ApiErrorEnvelope = {
 
 export type RegisterPrimaryInput = {
   fullName: string;
-  phone: string;
+  phone?: string;
   email: string;
   password: string;
 };
 
 export type RegisterPrimaryResponse = {
-  data: { user: SafeUser };
+  data: { user: SafeUser; verificationRequired: true };
 };
 
 export type LoginPrimaryInput = {

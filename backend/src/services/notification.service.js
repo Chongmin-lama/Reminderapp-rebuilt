@@ -68,7 +68,8 @@ function resolveDelivery(recipient, kind, { now = new Date() } = {}) {
   // complete even when push is off, otherwise history silently loses events.
   const channels = ["in_app"];
 
-  const channelPreference = preferences.channel || "push";
+  const channelPreference =
+    preferences.channel || (recipient.role === "primary" ? "both" : "push");
   const timezone = recipient.profile?.timezone || "UTC";
   const quiet = isWithinQuietHours(
     preferences,
@@ -189,6 +190,9 @@ async function processQueuedDeliveries({
   let abandoned = 0;
 
   for (const notification of pending) {
+    const recipient = await User.findById(notification.recipientUserId).select(
+      "profile.emailNormalized",
+    );
     const devices = await Device.find({
       userId: notification.recipientUserId,
       status: "active",
@@ -225,6 +229,7 @@ async function processQueuedDeliveries({
       try {
         const result = await transport({
           notification,
+          email: recipient?.profile?.emailNormalized,
           tokens: devices.map((device) => device.expoPushToken),
         });
         delivery.status = "sent";

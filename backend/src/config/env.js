@@ -142,4 +142,11 @@ module.exports = Object.freeze({
     min: 1,
     max: 10000,
   }),
+  smtpHost: process.env.SMTP_HOST || "",
+  smtpPort: readInteger("SMTP_PORT", 587, { min: 1, max: 65535 }),
+  smtpSecure: readBoolean("SMTP_SECURE", false),
+  smtpUser: process.env.SMTP_USER || "",
+  smtpPassword: process.env.SMTP_PASSWORD || "",
+  smtpFrom: process.env.SMTP_FROM || process.env.SMTP_USER || "",
+  otpExpiryMinutes: readInteger("OTP_EXPIRY_MINUTES", 10, { min: 1, max: 60 }),
 });

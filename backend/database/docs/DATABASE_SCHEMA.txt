@@ -805,7 +805,7 @@ otpRecords {
 
   userId: ObjectId?,
   purpose:
-    "primary_phone_verification" |
+    "primary_email_verification" |
     "password_reset" |
     "admin_two_factor",
 

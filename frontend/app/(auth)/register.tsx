@@ -30,6 +30,7 @@ type FieldProps = {
   editable?: boolean;
   errorText?: string;
   onBlur?: () => void;
+  onToggleSecureTextEntry?: () => void;
 };
 
 function Field({
@@ -43,10 +44,13 @@ function Field({
   editable = true,
   errorText,
   onBlur,
+  onToggleSecureTextEntry,
 }: FieldProps) {
   return (
     <View className="mb-4">
-      <Text className="mb-2 text-sm font-semibold text-brand-text">{label}</Text>
+      <Text className="mb-2 text-sm font-semibold text-brand-text">
+        {label}
+      </Text>
       <View className="min-h-14 flex-row items-center rounded-2xl border border-slate-200 bg-white px-4">
         <AppIcon name={icon} size={21} color="#123F4A" />
         <TextInput
@@ -82,9 +86,20 @@ function Field({
           onBlur={onBlur}
           className="ml-3 flex-1 py-4 text-base text-brand-text"
         />
+        {secureTextEntry && onToggleSecureTextEntry ? (
+          <Pressable
+            accessibilityLabel="Show password"
+            hitSlop={10}
+            onPress={onToggleSecureTextEntry}
+          >
+            <AppIcon name="eye-outline" size={22} color="#123F4A" />
+          </Pressable>
+        ) : null}
       </View>
       {errorText ? (
-        <Text className="mt-2 text-sm font-semibold text-brand-error">{errorText}</Text>
+        <Text className="mt-2 text-sm font-semibold text-brand-error">
+          {errorText}
+        </Text>
       ) : null}
     </View>
   );
@@ -96,10 +111,11 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [phoneTouched, setPhoneTouched] = useState(false);
 
   const passwordsMatch = password === confirmPassword;
   const normalizedPhone = normalizePrimaryPhone(phone);
@@ -108,18 +124,12 @@ export default function RegisterScreen() {
     passwordByteLength(password) <= 72 &&
     /[A-Za-z]/.test(password) &&
     /\d/.test(password);
-  const canCreate =
-    name.trim().length >= 2 &&
-    Boolean(normalizedPhone) &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) &&
-    passwordIsValid &&
-    passwordsMatch &&
-    !isSubmitting;
+  const canCreate = !isSubmitting;
 
   const updateField = (
     setter: (value: string) => void,
     apiField: string,
-    value: string
+    value: string,
   ) => {
     setter(value);
     setError("");
@@ -127,7 +137,36 @@ export default function RegisterScreen() {
   };
 
   const handleCreateAccount = async () => {
-    if (!canCreate || !normalizedPhone) return;
+    if (!canCreate) return;
+
+    const nextFieldErrors: Record<string, string> = {};
+    if (name.trim().length < 2)
+      nextFieldErrors.fullName = "Complete your full name.";
+    if (phone.trim() && !normalizedPhone) {
+      nextFieldErrors.phone =
+        "Enter a valid phone number or leave this field empty.";
+    }
+    if (!email.trim()) nextFieldErrors.email = "Complete your email address.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      nextFieldErrors.email = "Enter a valid email address.";
+    }
+    if (!password) nextFieldErrors.password = "Complete your password.";
+    else if (!passwordIsValid) {
+      nextFieldErrors.password =
+        passwordByteLength(password) > 72
+          ? "Use no more than 72 UTF-8 bytes."
+          : "Use at least 8 characters with a letter and a number.";
+    }
+    if (!confirmPassword)
+      nextFieldErrors.confirmPassword = "Confirm your password.";
+    else if (!passwordsMatch)
+      nextFieldErrors.confirmPassword = "The passwords do not match.";
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError("Complete the highlighted fields.");
+      return;
+    }
 
     setIsSubmitting(true);
     setError("");
@@ -136,14 +175,14 @@ export default function RegisterScreen() {
     try {
       await registerPrimary({
         fullName: name.trim(),
-        phone: normalizedPhone,
+        ...(normalizedPhone ? { phone: normalizedPhone } : {}),
         email: email.trim().toLowerCase(),
         password,
       });
 
       router.replace({
-        pathname: "/login",
-        params: { registered: "true", phone: normalizedPhone },
+        pathname: "/verify-email",
+        params: { email: email.trim().toLowerCase() },
       } as never);
     } catch (caughtError) {
       if (caughtError instanceof ApiClientError) {
@@ -158,7 +197,10 @@ export default function RegisterScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-white" edges={["top", "bottom", "left", "right"]}>
+    <SafeAreaView
+      className="flex-1 bg-white"
+      edges={["top", "bottom", "left", "right"]}
+    >
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -176,9 +218,12 @@ export default function RegisterScreen() {
             <AppIcon name="arrow-back" size={24} color="#123F4A" />
           </Pressable>
 
-          <Text className="text-3xl font-semibold text-brand-text">Create your account</Text>
+          <Text className="text-3xl font-semibold text-brand-text">
+            Create your account
+          </Text>
           <Text className="mb-7 mt-2 text-base leading-6 text-[#687572]">
-            Set up your Care Taker profile to start creating reminders and supporting someone.
+            Set up your Care Taker profile to start creating reminders and
+            supporting someone.
           </Text>
 
           <View className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -198,20 +243,14 @@ export default function RegisterScreen() {
               errorText={fieldErrors.fullName}
             />
             <Field
-              label="Phone number"
-              placeholder="98XXXXXXXX or +977..."
+              label="Phone number (optional)"
+              placeholder="Add your phone for your profile"
               icon="call-outline"
               value={phone}
               onChangeText={(value) => updateField(setPhone, "phone", value)}
               keyboardType="phone-pad"
               editable={!isSubmitting}
-              onBlur={() => setPhoneTouched(true)}
-              errorText={
-                fieldErrors.phone ||
-                (phoneTouched && phone.length > 0 && !normalizedPhone
-                  ? "Enter a Nepali mobile number or an international number with country code."
-                  : undefined)
-              }
+              errorText={fieldErrors.phone}
             />
             <Field
               label="Email address"
@@ -228,10 +267,15 @@ export default function RegisterScreen() {
               placeholder="At least 8 characters"
               icon="lock-closed-outline"
               value={password}
-              onChangeText={(value) => updateField(setPassword, "password", value)}
-              secureTextEntry
+              onChangeText={(value) =>
+                updateField(setPassword, "password", value)
+              }
+              secureTextEntry={!showPassword}
               editable={!isSubmitting}
               errorText={fieldErrors.password}
+              onToggleSecureTextEntry={() =>
+                setShowPassword((current) => !current)
+              }
             />
             <Field
               label="Confirm password"
@@ -241,25 +285,22 @@ export default function RegisterScreen() {
               onChangeText={(value) => {
                 setConfirmPassword(value);
                 setError("");
+                setFieldErrors((current) => ({
+                  ...current,
+                  confirmPassword: "",
+                }));
               }}
-              secureTextEntry
+              secureTextEntry={!showConfirmPassword}
               editable={!isSubmitting}
+              errorText={fieldErrors.confirmPassword}
+              onToggleSecureTextEntry={() =>
+                setShowConfirmPassword((current) => !current)
+              }
             />
 
-            {confirmPassword.length > 0 && !passwordsMatch ? (
-              <Text className="-mt-2 mb-4 font-bold text-brand-error">The passwords do not match.</Text>
-            ) : null}
-
-            {password.length > 0 && !passwordIsValid ? (
-              <Text className="-mt-2 mb-4 font-bold text-brand-error">
-                {passwordByteLength(password) > 72
-                  ? "Your password is too long. Use no more than 72 bytes."
-                  : "Use at least 8 characters with a letter and a number."}
-              </Text>
-            ) : null}
-
             <Text className="mb-5 text-sm leading-5 text-[#687572]">
-              By creating an account, you agree to the Terms of Service and Privacy Policy.
+              By creating an account, you agree to the Terms of Service and
+              Privacy Policy.
             </Text>
 
             <Pressable
@@ -272,18 +313,29 @@ export default function RegisterScreen() {
               {isSubmitting ? (
                 <View className="flex-row items-center gap-2">
                   <ActivityIndicator color="#FFFFFF" />
-                  <Text className="text-lg font-semibold text-white">Creating account...</Text>
+                  <Text className="text-lg font-semibold text-white">
+                    Creating account...
+                  </Text>
                 </View>
               ) : (
-                <Text className="text-lg font-semibold text-white">Create account</Text>
+                <Text className="text-lg font-semibold text-white">
+                  Create account
+                </Text>
               )}
             </Pressable>
           </View>
 
           <View className="mt-6 flex-row justify-center">
-            <Text className="text-base text-[#687572]">Already have an account? </Text>
-            <Pressable onPress={() => router.replace("/login" as never)} hitSlop={8}>
-              <Text className="text-base font-semibold text-brand-navy">Log in</Text>
+            <Text className="text-base text-[#687572]">
+              Already have an account?{" "}
+            </Text>
+            <Pressable
+              onPress={() => router.replace("/login" as never)}
+              hitSlop={8}
+            >
+              <Text className="text-base font-semibold text-brand-navy">
+                Log in
+              </Text>
             </Pressable>
           </View>
         </ScrollView>

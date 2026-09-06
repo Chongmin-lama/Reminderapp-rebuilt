@@ -27,6 +27,11 @@ router.post(
   primaryRegistrationLimiter,
   userController.createPrimaryUser,
 );
+router.post(
+  "/primary/verify-email",
+  primaryRegistrationLimiter,
+  userController.verifyPrimaryEmail,
+);
 
 router.post(
   "/login",

@@ -23,12 +23,12 @@ GET http://localhost:5000/health
 
 ## User CRUD routes
 
-| Method | Route | Purpose |
-|---|---|---|
-| `POST` | `/api/v1/users/primary` | Create a Primary User |
-| `GET` | `/api/v1/users` | List, search, filter, sort, and paginate users |
-| `GET` | `/api/v1/users/:userId` | Get one user |
-| `PATCH` | `/api/v1/users/:userId` | Update approved profile fields |
+| Method   | Route                   | Purpose                                        |
+| -------- | ----------------------- | ---------------------------------------------- |
+| `POST`   | `/api/v1/users/primary` | Create a Primary User                          |
+| `GET`    | `/api/v1/users`         | List, search, filter, sort, and paginate users |
+| `GET`    | `/api/v1/users/:userId` | Get one user                                   |
+| `PATCH`  | `/api/v1/users/:userId` | Update approved profile fields                 |
 | `DELETE` | `/api/v1/users/:userId` | Soft-delete a user and revoke sessions/devices |
 
 Primary creation example:
@@ -44,7 +44,10 @@ Primary creation example:
 ```
 
 `timezone` defaults to `DEFAULT_TIMEZONE` when omitted. Phone numbers use E.164
-format. Passwords require at least eight characters with a letter and a number.
+format when supplied. Primary registration requires an email address and sends
+a Nodemailer SMTP verification code; the account stays pending until the code
+is verified. Phone is optional at signup and can be added later in Personal
+Information. Passwords require at least eight characters with a letter and a number.
 Passwords are hashed with bcrypt and never returned by the API.
 
 List query parameters are `page`, `limit`, `q`, `role`, `status`, `sortBy`,

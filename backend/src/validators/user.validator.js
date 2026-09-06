@@ -35,7 +35,7 @@ function throwIfErrors(errors) {
       400,
       "VALIDATION_ERROR",
       "Some fields are invalid.",
-      errors
+      errors,
     );
   }
 }
@@ -46,7 +46,7 @@ function rejectUnknownKeys(value, allowedKeys, errors, prefix = "") {
       addError(
         errors,
         prefix ? `${prefix}.${key}` : key,
-        "This field is not allowed."
+        "This field is not allowed.",
       );
     }
   }
@@ -83,11 +83,7 @@ function normalizePhone(value, errors, { required = false } = {}) {
   const normalized = normalizeE164Phone(value);
 
   if (!normalized) {
-    addError(
-      errors,
-      "phone",
-      "Use E.164 format, for example +9779812345678."
-    );
+    addError(errors, "phone", "Use E.164 format, for example +9779812345678.");
   }
 
   return normalized;
@@ -137,7 +133,7 @@ function normalizeUsername(value, errors, { required = false } = {}) {
     addError(
       errors,
       "username",
-      "Use 3 to 30 lowercase letters, numbers, dots, underscores, or hyphens."
+      "Use 3 to 30 lowercase letters, numbers, dots, underscores, or hyphens.",
     );
   }
 
@@ -167,7 +163,7 @@ function normalizeTimezone(
   value,
   errors,
   defaultTimezone,
-  { useDefault = true } = {}
+  { useDefault = true } = {},
 ) {
   const isMissing = value === undefined || value === null || value === "";
   if (isMissing && !useDefault) {
@@ -209,7 +205,11 @@ function normalizeDateOfBirth(value, errors) {
     date.getUTCDate() !== day ||
     date > new Date()
   ) {
-    addError(errors, "dateOfBirth", "Enter a valid date that is not in the future.");
+    addError(
+      errors,
+      "dateOfBirth",
+      "Enter a valid date that is not in the future.",
+    );
   }
 
   return date;
@@ -233,7 +233,7 @@ function validateNotificationPreferences(value, errors) {
     addError(
       errors,
       "notificationPreferences",
-      "Notification preferences must be an object."
+      "Notification preferences must be an object.",
     );
     return undefined;
   }
@@ -256,7 +256,7 @@ function validateNotificationPreferences(value, errors) {
     addError(
       errors,
       "notificationPreferences",
-      "Provide at least one notification preference."
+      "Provide at least one notification preference.",
     );
   }
   const booleanKeys = [
@@ -271,11 +271,7 @@ function validateNotificationPreferences(value, errors) {
   for (const key of booleanKeys) {
     if (!hasOwn(value, key)) continue;
     if (typeof value[key] !== "boolean") {
-      addError(
-        errors,
-        `notificationPreferences.${key}`,
-        "Use true or false."
-      );
+      addError(errors, `notificationPreferences.${key}`, "Use true or false.");
     } else {
       result[key] = value[key];
     }
@@ -286,7 +282,7 @@ function validateNotificationPreferences(value, errors) {
       addError(
         errors,
         "notificationPreferences.channel",
-        "Use push, email, or both."
+        "Use push, email, or both.",
       );
     } else {
       result.channel = value.channel;
@@ -301,7 +297,7 @@ function validateNotificationPreferences(value, errors) {
       addError(
         errors,
         `notificationPreferences.${sectionName}`,
-        "This value must be an object."
+        "This value must be an object.",
       );
       continue;
     }
@@ -314,7 +310,7 @@ function validateNotificationPreferences(value, errors) {
       section,
       new Set(["enabled", ...minuteKeys]),
       errors,
-      `notificationPreferences.${sectionName}`
+      `notificationPreferences.${sectionName}`,
     );
     result[sectionName] = {};
 
@@ -322,7 +318,7 @@ function validateNotificationPreferences(value, errors) {
       addError(
         errors,
         `notificationPreferences.${sectionName}`,
-        "Provide at least one setting."
+        "Provide at least one setting.",
       );
     }
 
@@ -331,7 +327,7 @@ function validateNotificationPreferences(value, errors) {
         addError(
           errors,
           `notificationPreferences.${sectionName}.enabled`,
-          "Use true or false."
+          "Use true or false.",
         );
       } else {
         result[sectionName].enabled = section.enabled;
@@ -358,7 +354,7 @@ function requirePlainBody(body) {
       400,
       "VALIDATION_ERROR",
       "The request body must be a JSON object.",
-      { body: "Send a JSON object." }
+      { body: "Send a JSON object." },
     );
   }
 }
@@ -381,11 +377,11 @@ function validateCreatePrimaryUser(body, defaultTimezone) {
     fullName: normalizeFullName(body.fullName, errors),
     password: validatePassword(body.password, errors),
     timezone: normalizeTimezone(body.timezone, errors, defaultTimezone),
-    phone: normalizePhone(body.phone, errors, { required: true }),
+    phone: normalizePhone(body.phone, errors),
     email: normalizeEmail(body.email, errors, { required: true }),
     notificationPreferences: validateNotificationPreferences(
       body.notificationPreferences,
-      errors
+      errors,
     ),
   };
 
@@ -431,7 +427,7 @@ function validateUpdateUser(body, defaultTimezone) {
       body.timezone,
       errors,
       defaultTimezone,
-      { useDefault: false }
+      { useDefault: false },
     );
   }
   if (hasOwn(body, "dateOfBirth")) {
@@ -440,7 +436,7 @@ function validateUpdateUser(body, defaultTimezone) {
   if (hasOwn(body, "notificationPreferences")) {
     result.notificationPreferences = validateNotificationPreferences(
       body.notificationPreferences,
-      errors
+      errors,
     );
   }
   if (hasOwn(body, "version")) {
@@ -451,7 +447,9 @@ function validateUpdateUser(body, defaultTimezone) {
     }
   }
 
-  const effectiveFields = Object.keys(result).filter((key) => key !== "version");
+  const effectiveFields = Object.keys(result).filter(
+    (key) => key !== "version",
+  );
   if (effectiveFields.length === 0 && Object.keys(errors).length === 0) {
     addError(errors, "body", "Provide at least one field to update.");
   }
@@ -502,13 +500,13 @@ function validateListUsersQuery(query) {
       query.page,
       1,
       { min: 1, max: 1000000, field: "page" },
-      errors
+      errors,
     ),
     limit: parsePositiveInteger(
       query.limit,
       20,
       { min: 1, max: 100, field: "limit" },
-      errors
+      errors,
     ),
     q: typeof query.q === "string" ? query.q.trim() : "",
     role: query.role,

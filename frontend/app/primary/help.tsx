@@ -101,7 +101,7 @@ export default function PrimaryHelpScreen() {
           <PrimaryIcon name="heart-outline" className="bg-white" />
           <View className="flex-1">
             <Text className="text-base font-semibold text-brand-text">
-              CareCheck support centre
+              Careminder support centre
             </Text>
             <Text className="mt-1 text-sm leading-5 text-[#4E5668]">
               Help with accounts, reminders, reports and privacy settings.
@@ -244,7 +244,7 @@ export default function PrimaryHelpScreen() {
           <View className="flex-1">
             <Text className="font-semibold text-brand-text">App information</Text>
             <Text className="mt-1 text-sm leading-5 text-[#687572]">
-              CareCheck · Version 1.0.0
+              Careminder · Version 1.0.0
             </Text>
           </View>
         </View>

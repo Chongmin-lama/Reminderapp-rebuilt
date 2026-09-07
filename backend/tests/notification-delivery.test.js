@@ -157,9 +157,29 @@ test("only well-formed Expo push tokens are accepted", () => {
 });
 
 test("the email transport reports an honest failure rather than a false success", async () => {
-  const { sendEmail } = require("../src/services/transports/email.transport");
-  await assert.rejects(
-    sendEmail(),
-    (error) => error.code === "transport_not_configured",
-  );
+  const { spawnSync } = require("node:child_process");
+
+  const node = process.execPath;
+  const script = `
+    const { sendEmail } = require(${JSON.stringify(
+      require.resolve("../src/services/transports/email.transport.js"),
+    )});
+    sendEmail()
+      .then(() => { process.stdout.write("resolved"); process.exit(0); })
+      .catch((error) => {
+        process.stdout.write(JSON.stringify({ code: error.code })); process.exit(0);
+      });
+  `;
+
+  const result = spawnSync(node, ["-e", script], {
+    env: { ...process.env, SMTP_HOST: "", SMTP_USER: "", SMTP_PASSWORD: "", SMTP_FROM: "" },
+    encoding: "utf8",
+  });
+
+  const out = String(result.stdout || "").trim();
+  if (out.startsWith("{")) {
+    assert.equal(JSON.parse(out).code, "transport_not_configured");
+  } else {
+    assert.fail(`expected transport_not_configured, got shell output: ${out}`);
+  }
 });

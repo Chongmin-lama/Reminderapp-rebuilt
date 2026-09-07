@@ -13,6 +13,7 @@ import type {
   LoginSecondaryResponse,
   RegisterPrimaryInput,
   RegisterPrimaryResponse,
+  SafeUser,
   UpdateCurrentUserInput,
   UpdateCurrentUserResponse,
 } from "@/types/api";

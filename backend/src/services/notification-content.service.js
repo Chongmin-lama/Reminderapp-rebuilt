@@ -296,11 +296,11 @@ function missedTaskEmail({ secondaryName, taskTitle, category, dueAt, timezone }
     text: [
       `Hi,`,
       ``,
-      `This is an automated alert from CareCheck.`,
+      `This is an automated alert from Careminder.`,
       ``,
       `${who} missed ${what} that was due at ${when} on ${dateStr}.`,
       ``,
-      `You can view the task and mark it reviewed in the CareCheck app.`,
+      `You can view the task and mark it reviewed in the Careminder app.`,
       ``,
       `This message is informational only and is not medical advice or an emergency notification.`,
     ].join("\n"),

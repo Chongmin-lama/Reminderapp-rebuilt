@@ -1,11 +1,13 @@
-# Collaborative Daily Check-in and Reminder Platform
+# Careminder — Collaborative Daily Check-in and Reminder Platform
 
 A mobile platform where a caregiver assigns tasks and reminders to someone they
 support, sees genuine completion evidence, and is alerted when a task or daily
 check-in is missed.
 
 Final Year Project. The `docs/REQUIREMENT_TRACEABILITY.md` file maps every
-Investigation Report requirement to its implementation, test and status.
+Investigation Report requirement to its implementation, test and status, and
+`docs/VERIFICATION_CHECKLIST.md` walks every acceptance test against the demo
+data.
 
 ---
 
@@ -14,16 +16,17 @@ Investigation Report requirement to its implementation, test and status.
 ```
 backend/     Node.js + Express + MongoDB REST API
 frontend/    React Native (Expo) app for Android and iOS
-docs/        Requirement traceability
+docs/        Requirement traceability and verification checklist
 ```
 
 | Layer | Technology |
 |---|---|
-| Mobile client | React Native 0.81, Expo SDK 54, expo-router, NativeWind, TypeScript |
-| API | Node.js 22, Express 5, JWT (HS256), bcrypt |
+| Mobile client | React Native 0.81, Expo SDK 54, expo-router, NativeWind 4, TypeScript |
+| API | Node.js 22, Express 5, JWT (HS256), bcrypt (12 rounds) |
 | Database | MongoDB 7 / Mongoose 8 |
 | Notifications | Expo Push (pluggable transport), in-app records, email abstraction |
 | Storage | Local filesystem in development, driver interface ready for S3 |
+| Reports / exports | server-rendered JSON, PDF (pdfkit) and CSV |
 
 ---
 
@@ -64,7 +67,7 @@ Create the collections and indexes, then load the demonstration data:
 
 ```bash
 npm run db:check     # preview what will be created
-npm run db:migrate   # create the 16 collections and their indexes
+npm run db:migrate   # create the collections and their indexes
 npm run db:seed      # load fictional demo accounts and 30 days of history
 npm run dev          # http://127.0.0.1:5000
 ```
@@ -140,7 +143,7 @@ seeded data, and lists the known limitations honestly.
 
 ```bash
 cd backend
-npm test              # 121 unit and security tests, no database needed
+npm test              # 170 unit and security tests, no database needed
 npm run test:integration   # requires MongoDB running
 ```
 
@@ -149,6 +152,8 @@ cd frontend
 npx tsc --noEmit      # typecheck
 npx expo lint         # lint
 ```
+
+TypeScript and lint are clean: `tsc` exits 0 and lint reports no errors.
 
 ---
 
@@ -181,8 +186,9 @@ requires a bearer token, a role check, and a resource-ownership check.
 | `/files` | Uploads and permission-scoped downloads |
 | `/dashboard` | Caregiver dashboard and care receiver home |
 | `/devices` | Device registration, push tokens, accessibility settings |
-| `/admin` | System dashboard, user directory, audit log, delivery health |
 | `/reports` | Daily, weekly, monthly and custom reports; PDF and CSV export |
+| `/admin` | System dashboard, user directory, audit log, delivery health |
+| `/support` | Submit and track help requests |
 
 Error responses share one envelope:
 
@@ -205,6 +211,39 @@ assessment. Private reflections are never included in a report in any format.
 
 ---
 
+## What is implemented
+
+The project is a complete local MVP with an end-to-end working loop:
+
+- **Authentication and roles** — registration, login, logout, Google-ready OAuth
+  seam, forced password change for Secondary users on a temporary password, and
+  role-based access control (`admin` / `primary` / `secondary`).
+- **Care connections** — create a care receiver, manage per-flag sharing
+  permissions, supporter vs. owner roles, pause or revoke, credential reset.
+- **Tasks and reminders** — recurring tasks with a timezone-correct engine,
+  dated occurrences, completion with optional image and note, snooze, and voice
+  reminders.
+- **Daily check-in** — mood / energy / sleep / stress / activity answers plus an
+  optional private or shared reflection, with streaks and 30-day history.
+- **Monitoring and alerts** — the scheduler detects missed tasks and missed
+  check-ins and raises rule-based activity alerts with a mandatory
+  not-medical-advice disclaimer.
+- **Dashboards** — caregiver overview computed from stored records, and a
+  deliberately minimal care-receiver home screen.
+- **Reports and exports** — JSON, PDF and CSV for daily, weekly, monthly and
+  custom ranges; spreadsheet-formula-injection neutralised in CSV.
+- **Admin module** — system dashboard, searchable user directory, account
+  status changes, audit log, notification delivery health.
+- **Files and voice reminders** — uploads identified by magic bytes, permission
+  scoped downloads, and 30-second voice-note recording via expo-audio.
+- **Accessibility** — type scale, touch targets and high contrast persisted per
+  device and actually applied to every Secondary screen.
+- **Frontend** — 76 screens across admin, primary and secondary; the
+  framework, all tab flows and the acceptance-test-critical screens are wired
+  to the real API.
+
+---
+
 ## Security notes
 
 - Passwords are bcrypt-hashed at 12 rounds and never returned by any endpoint.
@@ -218,9 +257,26 @@ assessment. Private reflections are never included in a report in any format.
   scrubbed of reflections, notes, passwords and tokens.
 - Notification previews never contain private reflections, completion notes, or
   medication names.
+- An Admin manages the system and the care: admin queries return counts and
+  account metadata only, never reflection text, completion notes or notification
+  bodies.
 
 **Never commit `.env`.** If a secret is ever exposed, rotate it: regenerate the
 JWT secret and change the database password.
+
+---
+
+## Known limitations
+
+| Area | Status |
+|---|---|
+| Real-time sync | Polling and pull-to-refresh, not WebSockets |
+| Push notifications | Requires an Expo project ID and a physical device; in-app notifications work regardless |
+| Email notifications | Interface exists; an SMTP provider must be configured, failures are recorded honestly |
+| Offline | Completions and check-ins are replay-safe via `clientMutationId`, but there is no offline write queue |
+| S3 storage | Driver interface is in place; only the local driver is implemented |
+| Editing system settings / notification templates from the admin app | Read-only; the screens say so |
+| Screens still presentational | A number of help, profile and settings detail views. None block the acceptance tests. |
 
 ---
 
@@ -244,13 +300,12 @@ only moving the jobs to a single scheduled invoker.
 
 ## Project status
 
-See `CHANGELOG-REBUILD.md` for the phase-by-phase rebuild log and
-`docs/REQUIREMENT_TRACEABILITY.md` for requirement coverage.
+The local MVP is complete: authentication, care connections, tasks and
+occurrences, check-ins, monitoring, notifications, files, dashboards, reports
+and exports, the admin module and accessibility are implemented and tested
+(170 backend unit/security tests pass, frontend typecheck and lint are clean).
 
-The backend covers authentication, care connections, tasks and occurrences,
-check-ins, monitoring, notifications, files and dashboards. Reports, exports and
-the admin module are outstanding, and most frontend screens are not yet wired to
-the API.
+See `CHANGELOG-REBUILD.md` for the phase-by-phase rebuild log.
 
 **This is an academic prototype. It is not a medical device, provides no
 diagnosis or clinical advice, and makes no claim of HIPAA or GDPR

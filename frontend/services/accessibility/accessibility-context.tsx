@@ -14,6 +14,7 @@ import {
   fetchMyAccessibility,
   updateMyAccessibility,
 } from "@/services/api/devices";
+import { ApiClientError } from "@/services/api/client";
 import { useAuth } from "@/services/auth/auth-context";
 import type { AccessibilitySettings } from "@/types/api";
 
@@ -161,14 +162,14 @@ export function AccessibilityProvider({ children }: { children: ReactNode }) {
         const response = await updateMyAccessibility(change);
         setSettings(response.data.accessibility);
         await writeCache(response.data.accessibility);
-      } catch {
+      } catch (err) {
         setSettings(previous);
         await writeCache(previous);
         setError(
-          updateError instanceof ApiClientError
-            ? updateError.code === "DEVICE_NOT_REGISTERED"
+          err instanceof ApiClientError
+            ? err.code === "DEVICE_NOT_REGISTERED"
               ? "This device is still registering. Please wait a moment and try again."
-              : updateError.message
+              : err.message
             : "That setting could not be saved. Please try again.",
         );
       } finally {

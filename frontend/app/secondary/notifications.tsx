@@ -145,7 +145,7 @@ export default function SecondaryNotificationsScreen() {
                 accessibilityRole="button"
                 onPress={clearAll}
                 className="flex-row items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-3 active:opacity-70"
-                style={{ minHeight: theme.minTouchSize }}
+                style={{ minHeight: theme.minTouchTarget }}
               >
                 <AppIcon name="checkmark-done" size={20} color={theme.colours.accent} />
                 <Text style={{ ...type(15), color: theme.colours.accent, fontWeight: "600" }}>
@@ -242,7 +242,7 @@ export default function SecondaryNotificationsScreen() {
                           dismiss(notification);
                         }}
                         className="mt-3 flex-row items-center justify-center gap-2 rounded-xl border border-slate-200 py-2.5 active:opacity-70"
-                        style={{ minHeight: theme.minTouchSize }}
+                style={{ minHeight: theme.minTouchTarget }}
                       >
                         <AppIcon name="close-circle-outline" size={18} color={theme.colours.mutedText} />
                         <Text style={{ ...type(14), color: theme.colours.mutedText, fontWeight: "600" }}>

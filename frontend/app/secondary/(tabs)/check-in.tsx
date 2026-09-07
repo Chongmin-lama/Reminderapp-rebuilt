@@ -75,6 +75,7 @@ export default function DailyCheckInScreen() {
 
   const handleSubmit = async () => {
     if (!complete || isSubmitting) return;
+    if (!mood) return;
 
     setIsSubmitting(true);
     setSubmitError("");

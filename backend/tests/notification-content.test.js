@@ -81,7 +81,7 @@ test("private preview mode reveals nothing at all", () => {
 
   assert.ok(!message.safePreview.includes("Ram"));
   assert.ok(!message.title.includes("Ram"));
-  assert.equal(message.title, "CareCheck");
+  assert.equal(message.title, "Careminder");
 });
 
 test("a missed check-in alert is factual, not alarming or diagnostic", () => {

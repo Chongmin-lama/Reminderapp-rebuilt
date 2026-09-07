@@ -45,7 +45,7 @@ function parseTime(value: string) {
 export default function EditTaskScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const loader = useCallback(async () => (await getTask(id)).data.task, [id]);
-  const { data: task, isLoading, error } = useApiResource(loader);
+  const { data: task, isLoading, error, reload } = useApiResource(loader);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<TaskCategory>("general");
@@ -141,7 +141,7 @@ export default function EditTaskScreen() {
         {isLoading ? (
           <LoadingState message="Loading task…" />
         ) : error ? (
-          <ErrorState message={error} />
+          <ErrorState message={error} onRetry={reload} />
         ) : task ? (
           <>
             <PrimaryCard>

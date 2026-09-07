@@ -407,7 +407,7 @@ imports demo data.
 
 ## Testing
 
-169 unit and security tests pass (up from 12), covering:
+170 unit and security tests pass (up from 12), covering:
 
 - the recurrence engine's DST, leap-year, month-overflow and unbounded-expansion
   edge cases
@@ -435,10 +435,64 @@ imports demo data.
 
 Integration tests require a running MongoDB: `npm run test:integration`.
 
-## Not yet done
+## Phase 17 — Cleanup and brand consistency (complete)
 
-Phases 12-17: admin module, applying accessibility settings to the UI,
-real-time sync, and wiring the remaining frontend screens.
+The local MVP is feature-complete. This pass finished the loose ends reported by
+the full test suite and typecheck:
 
-The frontend remains largely static: 7 of 71 screens now call the API. The
-caregiver dashboard endpoint exists but its screen is not yet wired.
+- The app was renamed to **Careminder** in `app.json` and the notification
+  content service, but the private-preview test still asserted the old
+  "CareCheck" title, so it failed after the rename. The test now expects
+  "Careminder", and the remaining user-facing "CareCheck" strings in the
+  notification footer and the primary help screen were aligned to Careminder.
+  Internal identifiers such as the `carecheck.local` demo email domains, the
+  MongoDB docker volume names, the JWT issuer/audience and the local storage
+  keys remain unchanged because they are technical tokens rather than brand
+  text.
+- The email-transport test ("an honest failure rather than a false success")
+  assumed SMTP was unconfigured, but with SMTP configured in `.env` it was
+  attempting a real network send. The test is now environment-independent: it
+  runs the transport in a child process with the SMTP variables cleared so it
+  always verifies the `transport_not_configured` failure path.
+- Fixed every frontend typecheck error: a missing `SafeUser` import in the auth
+  client, undefined `updateError`/`ApiClientError` references in the
+  accessibility context, a `theme.minTouchSize` → `theme.minTouchTarget`
+  mismatch on the Secondary notifications screen, a missing `onRetry` on the
+  edit-task error state, and an un-narrowed empty-string mood on the Secondary
+  check-in screen.
+
+## Current state
+
+- **Backend**: 170 unit and security tests pass, 0 fail. All 12 API groups under
+  `/api/v1` are wired (`auth`, `users`, `care-connections`, `tasks`, `check-ins`,
+  `notifications`, `files`, `dashboard`, `reports`, `devices`, `admin`,
+  `support`).
+- **Frontend**: 76 screens across admin, primary and secondary. The framework,
+  all tab flows and every acceptance-test-critical screen are wired to the real
+  API; no mock fixtures remain. `npx tsc --noEmit` exits 0 and `expo lint`
+  reports no errors.
+- **End-to-end loop works**: assign a task, the care receiver sees it and
+  completes it with evidence, the caregiver sees the completion, a missed task
+  or check-in raises an alert, results export to PDF and CSV, and the admin can
+  audit the system.
+
+## Known limitations
+
+These are deliberate and tracked; none block an acceptance test.
+
+- Real-time sync is polling/pull-to-refresh, not WebSockets.
+- Push notifications need an Expo project ID and a physical device; in-app
+  notifications work regardless.
+- Email notifications require an SMTP provider to be configured in `.env`;
+  failures are recorded honestly.
+- Offline completions and check-ins are replay-safe via `clientMutationId`, but
+  there is no offline write queue.
+- The storage driver interface is in place, but only the local filesystem driver
+  is implemented; S3 is configured via `STORAGE_DRIVER=s3`.
+- Editing system settings and notification templates from the admin app is
+  read-only; the screens say so.
+- A number of help, profile and settings detail screens remain presentational.
+
+The frontend requires a running MongoDB for the API, so the live flows in
+`docs/VERIFICATION_CHECKLIST.md` need a local database; the unit/security test
+suite and typecheck run without one.

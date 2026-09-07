@@ -12,21 +12,17 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/app-icon";
 import { EmptyState, ErrorState, LoadingState } from "@/components/data-states";
 import { SecondaryPageHeader } from "@/components/secondary-ui";
+import { useApiResource } from "@/hooks/use-api-resource";
+import {
+  useAccessibility,
+  useScaledType,
+} from "@/services/accessibility/accessibility-context";
 import {
   listNotifications,
+  markAllNotificationsRead,
   markNotificationRead,
 } from "@/services/api/notifications";
-import { useApiResource } from "@/hooks/use-api-resource";
 import type { AppNotification } from "@/types/api";
-
-/**
- * The Secondary user's message list.
- *
- * Deliberately much plainer than the caregiver's inbox: no filters, no
- * delivery-status detail, no "mark all read" bar. The report's usability
- * requirement is few actions per screen and an obvious primary action, so a row
- * here does one thing — open the thing it is about.
- */
 
 function relativeDay(value: string) {
   const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000);
@@ -45,13 +41,42 @@ function timeOfDay(value: string) {
   });
 }
 
+const KIND_ICON: Record<string, { name: string; bg: string; color: string }> = {
+  missed_task:       { name: "alert-circle",          bg: "#FEE2E2", color: "#B4423A" },
+  task_reminder:     { name: "time-outline",           bg: "#DBEAFE", color: "#293681" },
+  task_due:          { name: "time-outline",           bg: "#DBEAFE", color: "#293681" },
+  check_in_reminder: { name: "happy-outline",          bg: "#D0E7E6", color: "#123F4A" },
+  support_message:   { name: "heart",                  bg: "#FCE7F3", color: "#9D2B7A" },
+  system:            { name: "information-circle",     bg: "#F1F5F9", color: "#293681" },
+};
+
 export default function SecondaryNotificationsScreen() {
+  const { theme } = useAccessibility();
+  const type = useScaledType();
+
   const loader = useCallback(
-    async () => (await listNotifications({ limit: 30 })).data,
+    async () => (await listNotifications({ limit: 50 })).data,
     [],
   );
   const { data, isLoading, isRefreshing, error, reload, refresh, setData } =
     useApiResource(loader);
+
+  const dismiss = (notification: AppNotification) => {
+    // Optimistically remove from list and mark read on server.
+    if (data) {
+      setData({
+        ...data,
+        unreadCount: notification.readAt ? data.unreadCount : Math.max(0, data.unreadCount - 1),
+        notifications: data.notifications.filter((n) => n.id !== notification.id),
+      });
+    }
+    markNotificationRead(notification.id).catch(() => {});
+  };
+
+  const clearAll = async () => {
+    await markAllNotificationsRead();
+    await reload();
+  };
 
   const handleOpen = (notification: AppNotification) => {
     if (!notification.readAt && data) {
@@ -71,23 +96,26 @@ export default function SecondaryNotificationsScreen() {
     if (entity?.type === "task_occurrence") {
       router.push(`/secondary/task/${entity.id}` as never);
     } else if (entity?.type === "check_in") {
-      router.push("/secondary/check-in" as never);
+      router.push("/secondary/(tabs)/check-in" as never);
     }
   };
 
+  const unreadCount = data?.unreadCount ?? 0;
+
   return (
     <SafeAreaView
-      className="flex-1 bg-brand-background"
+      className="flex-1"
+      style={{ backgroundColor: theme.colours.background }}
       edges={["top", "left", "right"]}
     >
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: 32 }}
+        contentContainerStyle={{ padding: 20, paddingBottom: 32, gap: 12 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={refresh}
-            tintColor="#123F4A"
+            tintColor={theme.colours.accent}
           />
         }
       >
@@ -110,52 +138,126 @@ export default function SecondaryNotificationsScreen() {
             size="large"
           />
         ) : (
-          data.notifications.map((notification) => {
-            const unread = !notification.readAt;
-
-            return (
+          <>
+            {/* Clear all button when there are unread messages */}
+            {unreadCount > 0 ? (
               <Pressable
-                key={notification.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${notification.title}. ${notification.preview}`}
-                onPress={() => handleOpen(notification)}
-                className={`mb-3 rounded-2xl border-2 p-5 active:opacity-80 ${
-                  unread
-                    ? "border-brand-navy bg-white"
-                    : "border-slate-200 bg-white/70"
-                }`}
+                onPress={clearAll}
+                className="flex-row items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-3 active:opacity-70"
+                style={{ minHeight: theme.minTouchSize }}
               >
-                <View className="flex-row items-center gap-4">
-                  <View className="h-14 w-14 items-center justify-center rounded-2xl bg-brand-aqua">
-                    <AppIcon
-                      name="notifications-outline"
-                      size={28}
-                      color="#123F4A"
-                    />
-                  </View>
-
-                  <View className="flex-1">
-                    <Text className="text-base font-semibold text-[#4E5668]">
-                      {relativeDay(notification.createdAt)} ·{" "}
-                      {timeOfDay(notification.createdAt)}
-                    </Text>
-                    <Text className="mt-1 text-xl font-bold leading-7 text-brand-text">
-                      {notification.title}
-                    </Text>
-                    <Text className="mt-1 text-lg leading-7 text-[#4E5668]">
-                      {notification.preview}
-                    </Text>
-                  </View>
-
-                  {unread ? (
-                    <View className="h-3.5 w-3.5 rounded-full bg-brand-navy" />
-                  ) : null}
-                </View>
+                <AppIcon name="checkmark-done" size={20} color={theme.colours.accent} />
+                <Text style={{ ...type(15), color: theme.colours.accent, fontWeight: "600" }}>
+                  Clear all ({unreadCount})
+                </Text>
               </Pressable>
-            );
-          })
+            ) : null}
+
+            {data.notifications.map((notification) => {
+              const unread = !notification.readAt;
+              const isMissed = notification.kind === "missed_task";
+              const iconInfo = KIND_ICON[notification.kind] ?? KIND_ICON.system;
+
+              return (
+                <Pressable
+                  key={notification.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${notification.title}. ${notification.preview}`}
+                  onPress={() => handleOpen(notification)}
+                  className="active:opacity-80"
+                >
+                  <View
+                    className="rounded-2xl p-4"
+                    style={{
+                      backgroundColor: theme.colours.surface,
+                      borderWidth: 2,
+                      borderColor: unread
+                        ? isMissed
+                          ? "#FECACA"
+                          : theme.colours.accent + "40"
+                        : theme.colours.border,
+                    }}
+                  >
+                    <View className="flex-row items-start gap-3">
+                      {/* Icon */}
+                      <View
+                        className="h-12 w-12 items-center justify-center rounded-2xl"
+                        style={{ backgroundColor: iconInfo.bg }}
+                      >
+                        <AppIcon
+                          name={iconInfo.name as never}
+                          size={Math.round(24 * theme.scale)}
+                          color={iconInfo.color}
+                        />
+                      </View>
+
+                      {/* Content */}
+                      <View className="flex-1">
+                        <Text
+                          style={{
+                            ...type(11),
+                            color: theme.colours.mutedText,
+                            fontWeight: "600",
+                            textTransform: "uppercase",
+                            letterSpacing: 1,
+                          }}
+                        >
+                          {relativeDay(notification.createdAt)} · {timeOfDay(notification.createdAt)}
+                        </Text>
+                        <Text
+                          className="mt-1"
+                          style={{
+                            ...type(17),
+                            color: theme.colours.text,
+                            fontWeight: unread ? "700" : "600",
+                          }}
+                        >
+                          {notification.title}
+                        </Text>
+                        <Text
+                          className="mt-1"
+                          style={{ ...type(15), color: theme.colours.mutedText, lineHeight: 22 }}
+                        >
+                          {notification.preview}
+                        </Text>
+                      </View>
+
+                      {/* Unread dot */}
+                      {unread ? (
+                        <View
+                          className="mt-1 h-3 w-3 rounded-full"
+                          style={{ backgroundColor: isMissed ? "#B4423A" : theme.colours.accent }}
+                        />
+                      ) : null}
+                    </View>
+
+                    {/* Dismiss/clear button for missed task notifications */}
+                    {isMissed ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Clear this notification"
+                        onPress={(e) => {
+                          e.stopPropagation?.();
+                          dismiss(notification);
+                        }}
+                        className="mt-3 flex-row items-center justify-center gap-2 rounded-xl border border-slate-200 py-2.5 active:opacity-70"
+                        style={{ minHeight: theme.minTouchSize }}
+                      >
+                        <AppIcon name="close-circle-outline" size={18} color={theme.colours.mutedText} />
+                        <Text style={{ ...type(14), color: theme.colours.mutedText, fontWeight: "600" }}>
+                          Clear
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
   );
 }
+

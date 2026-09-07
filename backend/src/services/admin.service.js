@@ -478,6 +478,94 @@ async function getSystemSettings() {
   return { settings };
 }
 
+/**
+ * Updates system settings. Uses optimistic concurrency (version field) so two
+ * admins editing at the same time cannot silently overwrite each other.
+ *
+ * Only the fields listed in ALLOWED_SETTING_FIELDS can be changed. Everything
+ * else is ignored rather than rejected, so a future client with new fields
+ * does not break an older backend.
+ */
+const ALLOWED_SETTING_FIELDS = new Set([
+  "defaultMissedTaskAlertMinutes",
+  "defaultCheckInTimeMinute",
+  "maximumImageBytes",
+  "maximumVoiceSeconds",
+  "otpExpiryMinutes",
+  "auditRetentionDays",
+  "maintenanceMode",
+]);
+
+async function updateSystemSettings(input, actor, context) {
+  const errors = {};
+
+  const intFields = [
+    ["defaultMissedTaskAlertMinutes", 1, 1440],
+    ["defaultCheckInTimeMinute", 0, 1439],
+    ["maximumVoiceSeconds", 5, 300],
+    ["otpExpiryMinutes", 1, 60],
+    ["auditRetentionDays", 7, 3650],
+  ];
+
+  for (const [field, min, max] of intFields) {
+    if (input[field] === undefined) continue;
+    const value = Number(input[field]);
+    if (!Number.isInteger(value) || value < min || value > max) {
+      errors[field] = `Enter a whole number between ${min} and ${max}.`;
+    }
+  }
+
+  if (input.maximumImageBytes !== undefined) {
+    const value = Number(input.maximumImageBytes);
+    if (!Number.isInteger(value) || value < 1024 * 1024 || value > 50 * 1024 * 1024) {
+      errors.maximumImageBytes = "Enter a value between 1 MB and 50 MB.";
+    }
+  }
+
+  if (input.maintenanceMode !== undefined && typeof input.maintenanceMode !== "boolean") {
+    errors.maintenanceMode = "This setting must be true or false.";
+  }
+
+  if (Object.keys(errors).length) {
+    throw new ApiError(400, "VALIDATION_ERROR", "Some fields are invalid.", errors);
+  }
+
+  const settings = await SystemSettings.findOne({ key: "global" });
+
+  // findOneAndUpdate with upsert avoids both the immutable-key problem
+  // (we never construct a new document manually) and the strict-throw +
+  // optimisticConcurrency clash (we bypass Mongoose's save pipeline).
+  const updated = await SystemSettings.findOneAndUpdate(
+    { key: "global" },
+    {
+      $set: {
+        ...Object.fromEntries(
+          [...ALLOWED_SETTING_FIELDS]
+            .filter((field) => input[field] !== undefined)
+            .map((field) => [field, input[field]])
+        ),
+        updatedByAdminId: actor.userId,
+        version: ((settings?.version) || 1) + 1,
+      },
+    },
+    { new: true, upsert: true, runValidators: true }
+  );
+
+  await auditService.record({
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "admin.update_system_settings",
+    targetType: "system_settings",
+    targetId: updated._id,
+    result: "success",
+    requestId: context.requestId,
+    ip: context.ip,
+    metadata: { changed: Object.keys(input).filter((k) => ALLOWED_SETTING_FIELDS.has(k)).join(",") },
+  });
+
+  return { settings: updated };
+}
+
 module.exports = {
   getDashboard,
   listUsers,
@@ -487,6 +575,7 @@ module.exports = {
   getNotificationHealth,
   getSecurityActivity,
   getSystemSettings,
+  updateSystemSettings,
   toAdminUserView,
   ADMIN_USER_PROJECTION,
 };

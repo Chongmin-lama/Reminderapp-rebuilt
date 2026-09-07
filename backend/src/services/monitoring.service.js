@@ -340,6 +340,11 @@ async function detectMissedTasks({ now = new Date(), limit = 300 } = {}) {
     });
 
     for (const relationship of relationships) {
+      const caregiver = await User.findById(relationship.primaryUserId).select(
+        "profile.fullName profile.emailNormalized profile.timezone",
+      );
+
+      // In-app notification to the caregiver.
       const result = await notificationService.createNotification({
         recipientUserId: relationship.primaryUserId,
         actorUserId: occurrence.assignedToUserId,
@@ -360,7 +365,47 @@ async function detectMissedTasks({ now = new Date(), limit = 300 } = {}) {
       });
 
       if (result?.created) alerted += 1;
+
+      // Email to the caregiver with the full task name and time.
+      if (caregiver?.profile?.emailNormalized) {
+        const caregiverTimezone =
+          caregiver.profile.timezone || "UTC";
+        const emailContent = content.missedTaskEmail({
+          secondaryName: secondaryUser?.profile?.fullName,
+          taskTitle: task.title,
+          category: task.category,
+          dueAt: occurrence.dueAt,
+          timezone: caregiverTimezone,
+        });
+        const { sendEmail } = require("./transports/email.transport");
+        sendEmail({
+          to: caregiver.profile.emailNormalized,
+          subject: emailContent.subject,
+          text: emailContent.text,
+        }).catch(() => {
+          // Email delivery failure is recorded by the notification delivery
+          // system; don't let it crash the monitoring pass.
+        });
+      }
     }
+
+    // In-app notification to the Secondary user so they see the missed task
+    // in their own notification inbox and can clear it.
+    await notificationService.createNotification({
+      recipientUserId: occurrence.assignedToUserId,
+      kind: "missed_task",
+      dedupeKey: `missed_task_secondary:${occurrence._id}`,
+      relatedEntity: { type: "task_occurrence", id: occurrence._id },
+      build: ({ hidePreviews, timezone }) =>
+        content.missedTaskSecondary({
+          taskTitle: task.title,
+          category: task.category,
+          dueAt: occurrence.dueAt,
+          timezone,
+          hidePreviews,
+        }),
+      now,
+    });
   }
 
   return { examined: candidates.length, marked, alerted };

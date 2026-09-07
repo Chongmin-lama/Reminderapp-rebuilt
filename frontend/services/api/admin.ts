@@ -70,3 +70,30 @@ export async function fetchAdminSystemSettings() {
     };
   }>("/api/v1/admin/settings", { method: "GET" });
 }
+
+export async function updateAdminSystemSettings(input: {
+  defaultMissedTaskAlertMinutes?: number;
+  defaultCheckInTimeMinute?: number;
+  maximumImageBytes?: number;
+  maximumVoiceSeconds?: number;
+  otpExpiryMinutes?: number;
+  auditRetentionDays?: number;
+  maintenanceMode?: boolean;
+}) {
+  return requestJson<{
+    data: {
+      settings: {
+        defaultMissedTaskAlertMinutes: number;
+        defaultCheckInTimeMinute: number;
+        maximumImageBytes: number;
+        maximumVoiceSeconds: number;
+        otpExpiryMinutes: number;
+        auditRetentionDays: number;
+        maintenanceMode: boolean;
+      };
+    };
+  }>("/api/v1/admin/settings", {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}

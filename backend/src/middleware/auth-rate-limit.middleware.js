@@ -24,11 +24,28 @@ const sharedOptions = {
 const primaryLoginIpLimiter = rateLimit({
   ...sharedOptions,
   limit: env.loginIpLimit,
-  handler: handler(
-    "LOGIN_RATE_LIMITED",
-    "Too many login attempts. Wait before trying again."
-  ),
+
+  handler: (req, res) => {
+    const resetTime = req.rateLimit?.resetTime;
+
+    const remainingMs = resetTime
+      ? Math.max(0, resetTime.getTime() - Date.now())
+      : env.loginLockMinutes * 60 * 1000;
+
+    const remainingMinutes = Math.max(
+      1,
+      Math.ceil(remainingMs / 60000),
+    );
+
+    return res.status(429).json({
+      code: "LOGIN_RATE_LIMITED",
+      message: `Too many login attempts. Please try again in ${remainingMinutes} minute${
+        remainingMinutes === 1 ? "" : "s"
+      }.`
+    });
+  },
 });
+
 
 const primaryLoginAccountLimiter = rateLimit({
   ...sharedOptions,

@@ -1,7 +1,16 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import * as ImagePicker from "expo-image-picker";
 
 import { AppIcon } from "@/components/app-icon";
 import { EmptyState, ErrorState, LoadingState } from "@/components/data-states";
@@ -11,6 +20,7 @@ import {
   SecondaryPageHeader,
 } from "@/components/secondary-ui";
 import { ApiClientError } from "@/services/api/client";
+import { uploadFile } from "@/services/api/files";
 import { scheduleLocalSnoozeReminder } from "@/services/device/use-device-registration";
 import {
   completeOccurrence,
@@ -54,6 +64,12 @@ export default function SecondaryTaskDetailScreen() {
   const [actionError, setActionError] = useState("");
   const [mutationId] = useState(createMutationId);
 
+  // --- Photo proof state ---
+  const [image, setImage] = useState<{ uri: string; assetId: string } | null>(
+    null,
+  );
+  const [isUploading, setIsUploading] = useState(false);
+
   const loader = useCallback(async () => {
     const today = new Date().toISOString().slice(0, 10);
     const response = await listOccurrences({ localDate: today });
@@ -68,6 +84,51 @@ export default function SecondaryTaskDetailScreen() {
     setData,
   } = useApiResource<TaskOccurrence | null>(loader);
 
+  const handlePickImage = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setActionError("We need access to your photos to add an image.");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.7,
+      allowsEditing: true,
+    });
+
+    if (result.canceled || !result.assets?.[0]) return;
+
+    const pickedAsset = result.assets[0];
+    const uri = pickedAsset.uri;
+    const mimeType = pickedAsset.mimeType || "image/jpeg";
+    const extension = mimeType.split("/")[1] || "jpg";
+    const fileName = pickedAsset.fileName || `completion-${Date.now()}.${extension}`;
+
+    setIsUploading(true);
+    setActionError("");
+
+    try {
+      const uploaded = await uploadFile({
+        uri,
+        purpose: "completion_proof",
+        mimeType,
+        fileName,
+      });
+      setImage({ uri, assetId: uploaded.id });
+    } catch (caught) {
+      setActionError(
+        caught instanceof ApiClientError
+          ? caught.message
+          : "Could not upload that photo. Please try again.",
+      );
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleRemoveImage = () => setImage(null);
+
   const handleSubmit = async () => {
     if (!occurrence || isSubmitting) return;
 
@@ -78,6 +139,7 @@ export default function SecondaryTaskDetailScreen() {
       const response = await completeOccurrence(occurrence.id, {
         outcome,
         note: note.trim() || undefined,
+        imageAssetId: image?.assetId,
         clientMutationId: mutationId,
         clientRecordedAt: new Date().toISOString(),
       });
@@ -104,7 +166,7 @@ export default function SecondaryTaskDetailScreen() {
     try {
       const response = await snoozeOccurrence(occurrence.id, minutes);
       await scheduleLocalSnoozeReminder({
-        occurrenceId: occurrence.id,
+        id: occurrence.id,
         title: occurrence.title,
         snoozedUntil: response.data.occurrence.snoozedUntil,
       });
@@ -249,6 +311,52 @@ export default function SecondaryTaskDetailScreen() {
                   textAlignVertical="top"
                 />
 
+                {/* --- Photo proof --- */}
+                <Text className="mb-2 mt-5 text-xl font-semibold text-brand-text">
+                  Add a photo (optional)
+                </Text>
+                <Text className="mb-3 text-base leading-6 text-[#687572]">
+                  A picture can help show how it went.
+                </Text>
+
+                {image ? (
+                  <View key="photo-preview"  className="relative mb-2">
+                    <Image
+                      source={{ uri: image.uri }}
+                      className="h-40 w-full rounded-2xl"
+                      resizeMode="cover"
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Remove photo"
+                      onPress={handleRemoveImage}
+                      className="absolute right-2 top-2 h-9 w-9 items-center justify-center rounded-full bg-black/60"
+                    >
+                      <AppIcon name="close" size={20} color="#FFFFFF" />
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable
+                   key="photo-placeholder"
+                    accessibilityRole="button"
+                    accessibilityLabel="Add a photo"
+                    onPress={handlePickImage}
+                    disabled={isUploading}
+                    className="mb-2 h-32 items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-white"
+                  >
+                    {isUploading ? (
+                      <ActivityIndicator />
+                    ) : (
+                      <>
+                        <AppIcon name="camera-outline" size={28} color="#7A8190" />
+                        <Text className="mt-2 text-base text-[#7A8190]">
+                          Tap to add a photo
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+                )}
+
                 {actionError ? (
                   <View className="mt-4 rounded-2xl border border-brand-error/30 bg-brand-error/10 p-4">
                     <Text className="text-base font-semibold text-brand-error">
@@ -267,7 +375,7 @@ export default function SecondaryTaskDetailScreen() {
                           : "Save this"
                     }
                     icon="checkmark-circle"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isUploading}
                     onPress={handleSubmit}
                   />
 

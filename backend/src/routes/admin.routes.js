@@ -28,5 +28,6 @@ router.get("/audit-log", controller.listAuditLog);
 router.get("/notifications/health", controller.getNotificationHealth);
 router.get("/security", controller.getSecurityActivity);
 router.get("/settings", controller.getSystemSettings);
+router.patch("/settings", controller.updateSystemSettings);
 
 module.exports = router;

@@ -154,11 +154,24 @@ function missedTask({
 }
 
 /**
- * Missed check-in alert sent to the caregiver -- the feature 21.2% of survey
- * respondents specifically asked for ("emergency alert if check-in missed too
- * long"). Deliberately factual and calm: it reports an app event, not an
- * emergency diagnosis.
+ * Missed-task notification sent to the Secondary user (care receiver).
+ * Tells them which task they missed so they are aware, and they can
+ * dismiss/clear it from their inbox.
  */
+function missedTaskSecondary({ taskTitle, category, dueAt, timezone, hidePreviews }) {
+  const when = formatMinute(minuteOfDayInZone(dueAt, timezone));
+  const revealsHealth = category === "medication" || category === "personal_care";
+
+  return applyPrivacyMode(
+    {
+      title: "You missed a task",
+      safePreview: revealsHealth
+        ? `A task due at ${when} was not completed.`
+        : `"${truncate(taskTitle, 40)}" was due at ${when} and was not completed.`,
+    },
+    { hidePreviews },
+  );
+}
 function missedCheckIn({ secondaryName, expectedAt, timezone, hidePreviews }) {
   const who = firstName(secondaryName);
   const when = formatMinute(minuteOfDayInZone(expectedAt, timezone));
@@ -241,10 +254,65 @@ function assertPreviewIsSafe(content, source = {}) {
   return content;
 }
 
+/**
+ * Missed-task notification sent to the Secondary user (care receiver).
+ * They see which task they missed so they are aware, and can clear it.
+ */
+function missedTaskSecondary({ taskTitle, category, dueAt, timezone, hidePreviews }) {
+  const when = formatMinute(minuteOfDayInZone(dueAt, timezone));
+  const revealsHealth = category === "medication" || category === "personal_care";
+
+  return applyPrivacyMode(
+    {
+      title: "You missed a task",
+      safePreview: revealsHealth
+        ? `A task due at ${when} was not completed.`
+        : `"${truncate(taskTitle, 40)}" was due at ${when} and was not completed.`,
+    },
+    { hidePreviews },
+  );
+}
+
+/**
+ * Full email body for a missed-task alert to the caregiver.
+ * Email can carry the actual task name and time since it arrives on the
+ * caregiver's own device, not on a shared lock screen.
+ */
+function missedTaskEmail({ secondaryName, taskTitle, category, dueAt, timezone }) {
+  const who = secondaryName || "The person you support";
+  const when = formatMinute(minuteOfDayInZone(dueAt, timezone));
+  const revealsHealth = category === "medication" || category === "personal_care";
+  const what = revealsHealth ? "a task" : `"${taskTitle}"`;
+
+  const dateStr = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(dueAt);
+
+  return {
+    subject: `${firstName(secondaryName)} missed a task — ${revealsHealth ? "action needed" : taskTitle}`,
+    text: [
+      `Hi,`,
+      ``,
+      `This is an automated alert from CareCheck.`,
+      ``,
+      `${who} missed ${what} that was due at ${when} on ${dateStr}.`,
+      ``,
+      `You can view the task and mark it reviewed in the CareCheck app.`,
+      ``,
+      `This message is informational only and is not medical advice or an emergency notification.`,
+    ].join("\n"),
+  };
+}
+
 module.exports = {
   taskReminder,
   checkInReminder,
   missedTask,
+  missedTaskEmail,
+  missedTaskSecondary,
   missedCheckIn,
   taskCompleted,
   activityAlert,

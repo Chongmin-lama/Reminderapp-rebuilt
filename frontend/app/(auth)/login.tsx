@@ -1,4 +1,5 @@
 import { AppIcon } from "@/components/app-icon";
+import Logo from '../../assets/images/logo.svg';
 import { ApiClientError } from "@/services/api/client";
 import { homeRouteForRole, useAuth } from "@/services/auth/auth-context";
 import { router, useLocalSearchParams } from "expo-router";
@@ -80,7 +81,7 @@ export default function LoginScreen() {
         >
           <View className="mb-8 items-center">
             <View className="h-20 w-20 items-center justify-center rounded-2xl bg-brand-navy shadow-sm">
-              <AppIcon name="heart" size={36} color="#FFFFFF" />
+             <Logo width={36} height={36} fill="#FFFFFF" />
             </View>
             <Text className="mt-6 text-center text-3xl font-semibold text-brand-text">
               Log in to Careminder

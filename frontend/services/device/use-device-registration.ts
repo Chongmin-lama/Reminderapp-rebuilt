@@ -29,7 +29,7 @@ async function loadNotifications() {
 }
 
 export async function scheduleLocalSnoozeReminder({
-  occurrenceId,
+  id: occurrenceId,
   title,
   snoozedUntil,
 }: Pick<TaskOccurrence, "id" | "title" | "snoozedUntil">) {

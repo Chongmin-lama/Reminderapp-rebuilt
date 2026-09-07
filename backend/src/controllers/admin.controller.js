@@ -50,6 +50,15 @@ async function getSystemSettings(req, res) {
   res.json({ data: await service.getSystemSettings() });
 }
 
+async function updateSystemSettings(req, res) {
+  const result = await service.updateSystemSettings(
+    req.body,
+    req.auth,
+    requestContext(req),
+  );
+  res.json({ data: result });
+}
+
 module.exports = {
   getDashboard,
   listUsers,
@@ -59,4 +68,5 @@ module.exports = {
   getNotificationHealth,
   getSecurityActivity,
   getSystemSettings,
+  updateSystemSettings,
 };

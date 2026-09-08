@@ -4,6 +4,7 @@ import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/app-icon";
+import { CompletionPhoto } from "@/components/completion-photo";
 import { EmptyState, ErrorState, LoadingState } from "@/components/data-states";
 import {
   PrimaryButton,
@@ -200,6 +201,18 @@ export default function PrimaryTaskDetailScreen() {
                       ) : occurrence.completion?.noteWithheld ? (
                         <Text className="mt-1 text-xs italic text-[#8A9199]">
                           A note was added but is not shared with you.
+                        </Text>
+                      ) : null}
+
+                      {occurrence.completion?.imageAssetId ? (
+                        <View className="mt-2">
+                          <CompletionPhoto
+                            assetId={occurrence.completion.imageAssetId}
+                          />
+                        </View>
+                      ) : occurrence.completion?.imageWithheld ? (
+                        <Text className="mt-1 text-xs italic text-[#8A9199]">
+                          A photo was added but is not shared with you.
                         </Text>
                       ) : null}
                     </View>

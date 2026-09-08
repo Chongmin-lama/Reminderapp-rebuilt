@@ -3,14 +3,9 @@ import { useCallback, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppIcon } from "@/components/app-icon";
+import { CompletionPhoto } from "@/components/completion-photo";
 import { EmptyState, ErrorState, LoadingState } from "@/components/data-states";
-import {
-  PrimaryButton,
-  PrimaryCard,
-  PrimaryHeader,
-  primaryColors,
-} from "@/components/primary/primary-ui";
+import { PrimaryButton, PrimaryCard, PrimaryHeader } from "@/components/primary/primary-ui";
 import { ChoiceChip } from "@/components/secondary-ui";
 import { listOccurrences } from "@/services/api/tasks";
 import { useApiResource } from "@/hooks/use-api-resource";
@@ -95,10 +90,13 @@ function OccurrenceRow({ occurrence }: { occurrence: TaskOccurrence }) {
             ) : null}
 
             {completion?.imageAssetId ? (
-              <View className="mt-2 flex-row items-center gap-1.5">
-                <AppIcon name="image-outline" size={16} color={primaryColors.navy} />
-                <Text className="text-xs font-semibold text-brand-navy">Photo attached</Text>
+              <View className="mt-2">
+                <CompletionPhoto assetId={completion.imageAssetId} />
               </View>
+            ) : completion?.imageWithheld ? (
+              <Text className="mt-1 text-xs italic text-[#8A9199]">
+                A photo was added but is not shared with you.
+              </Text>
             ) : null}
           </View>
 

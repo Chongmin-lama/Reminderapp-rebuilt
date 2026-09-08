@@ -293,6 +293,7 @@ export default function SecurityScreen() {
       </Text>
       {devices.map((device) => {
         const isCurrent = device.installationId === currentInstallationId;
+        const lastActiveAt = device.lastSeenAt || device.trustedAt;
         return (
           <PrimaryCard key={device.id}>
             <View className="flex-row items-center gap-3">
@@ -317,9 +318,9 @@ export default function SecurityScreen() {
                   {device.osName || device.platform} {device.osVersion || ""} ·{" "}
                   {device.modelName || device.deviceName || "Unknown device"} ·{" "}
                   {device.timezone || "Timezone unavailable"} · Last active{" "}
-                  {new Date(
-                    device.lastSeenAt || device.trustedAt || Date.now(),
-                  ).toLocaleString()}
+                  {lastActiveAt
+                    ? new Date(lastActiveAt).toLocaleString()
+                    : "Unknown"}
                 </Text>
               </View>
               {!isCurrent ? (

@@ -73,7 +73,7 @@ secondary
 ### Frontend
 
 - React Native
-- Expo SDK 52
+- Expo SDK 57
 - NativeWind
 - TypeScript
 - Android support
@@ -1189,7 +1189,7 @@ A task is Done only after:
 - Keep the user roles as Admin, Primary User, and Secondary User.
 - Primary User means caregiver.
 - Secondary User means care recipient.
-- Use React Native with Expo SDK 52 and NativeWind.
+- Use React Native with Expo SDK 57 and NativeWind.
 - Use Node.js with Express for the backend.
 - Use MongoDB with Mongoose.
 - Use local MongoDB during the MVP stage.

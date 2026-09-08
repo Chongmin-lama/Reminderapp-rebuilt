@@ -278,6 +278,7 @@ export default function SecondarySecurityScreen() {
       </Text>
       {devices.map((device) => {
         const isCurrent = device.installationId === currentInstallationId;
+        const lastActiveAt = device.lastSeenAt || device.trustedAt;
         return (
           <Card key={device.id}>
             <View className="flex-row items-center gap-3">
@@ -294,9 +295,9 @@ export default function SecondarySecurityScreen() {
                 <Text className="mt-1 text-sm leading-5 text-[#687572]">
                   {device.osName || device.platform} {device.osVersion || ""} ·
                   Last active{" "}
-                  {new Date(
-                    device.lastSeenAt || device.trustedAt || Date.now(),
-                  ).toLocaleString()}
+                  {lastActiveAt
+                    ? new Date(lastActiveAt).toLocaleString()
+                    : "Unknown"}
                 </Text>
               </View>
               {!isCurrent ? (

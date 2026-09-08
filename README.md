@@ -21,7 +21,7 @@ docs/        Requirement traceability and verification checklist
 
 | Layer | Technology |
 |---|---|
-| Mobile client | React Native 0.81, Expo SDK 54, expo-router, NativeWind 4, TypeScript |
+| Mobile client | React Native 0.86, Expo SDK 57, expo-router, NativeWind 4, TypeScript |
 | API | Node.js 22, Express 5, JWT (HS256), bcrypt (12 rounds) |
 | Database | MongoDB 7 / Mongoose 8 |
 | Notifications | Expo Push (pluggable transport), in-app records, email abstraction |

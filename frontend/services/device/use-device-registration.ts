@@ -144,17 +144,17 @@ export function useDeviceRegistration() {
         }
 
         const permissions = await Notifications.getPermissionsAsync();
-        let finalStatus = permissions.status;
-        if (finalStatus !== "granted") {
+        let granted = permissions.granted;
+        if (!granted) {
           const requested = await Notifications.requestPermissionsAsync();
-          finalStatus = requested.status;
+          granted = requested.granted;
         }
 
         const installationId = await getInstallationId();
         if (cancelled) return;
 
         let expoPushToken: string | undefined;
-        if (finalStatus === "granted" && Device.isDevice && !runningInExpoGo) {
+        if (granted && Device.isDevice && !runningInExpoGo) {
           const projectId =
             Constants.expoConfig?.extra?.eas?.projectId ||
             Constants.easConfig?.projectId;
@@ -176,7 +176,7 @@ export function useDeviceRegistration() {
           expoPushToken,
         });
 
-        if (role === "secondary" && finalStatus === "granted") {
+        if (role === "secondary" && granted) {
           const today = new Date().toISOString().slice(0, 10);
           const response = await listOccurrences({ localDate: today });
           if (!cancelled) {

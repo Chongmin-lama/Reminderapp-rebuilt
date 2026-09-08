@@ -156,17 +156,19 @@ function BigTaskCard({ occurrence }: { occurrence: TaskOccurrence }) {
 export default function SecondaryTasksScreen() {
   const [filter, setFilter] = useState<Filter>("now");
   const { snoozed } = useLocalSearchParams<{ snoozed?: string }>();
+  const [now, setNow] = useState(() => Date.now());
 
   const loader = useCallback(async () => {
     const today = new Date().toISOString().slice(0, 10);
-    return (await listOccurrences({ localDate: today })).data;
+    const result = (await listOccurrences({ localDate: today })).data;
+    setNow(Date.now());
+    return result;
   }, []);
 
   const { data, isLoading, isRefreshing, error, reload, refresh } =
     useApiResource(loader);
 
   const grouped = useMemo(() => {
-    const now = Date.now();
     const buckets: Record<Filter, TaskOccurrence[]> = {
       now: [],
       later: [],
@@ -180,7 +182,7 @@ export default function SecondaryTasksScreen() {
     }
 
     return buckets;
-  }, [data]);
+  }, [data, now]);
 
   const visible = grouped[filter];
 

@@ -1,10 +1,13 @@
 const Task = require("../models/task.model");
 const TaskOccurrence = require("../models/task-occurrence.model");
 const CareRelationship = require("../models/care-relationship.model");
+const User = require("../models/user.model");
+const env = require("../config/env");
 const ApiError = require("../utils/api-error");
 const auditService = require("./audit.service");
 const accessControl = require("./access-control.service");
 const recurrence = require("./recurrence.service");
+const { sendEmail } = require("./transports/email.transport");
 
 /**
  * Tasks and their dated occurrences.
@@ -353,6 +356,65 @@ async function distinctRelationshipIds(query) {
 }
 
 /**
+ * Emails the caregiver as soon as their care receiver records a completion.
+ *
+ * Deliberately not routed through the notification engine: the request was for
+ * a direct email on completion without preference or quiet-hour gating. The
+ * send is fire-and-forget so a slow SMTP server never delays the completion
+ * confirmation in the app, and it is skipped entirely in tests and when SMTP
+ * is not configured.
+ */
+async function emailCaregiverOnCompletion(occurrence) {
+  if (env.nodeEnv === "test") return;
+  if (!env.smtpHost) return;
+
+  const relationship = await CareRelationship.findById(
+    occurrence.relationshipId,
+  ).select("primaryUserId");
+  if (!relationship) return;
+
+  const caregiver = await User.findById(relationship.primaryUserId).select(
+    "status profile.fullName profile.emailNormalized",
+  );
+  if (
+    !caregiver ||
+    caregiver.status !== "active" ||
+    !caregiver.profile?.emailNormalized
+  ) {
+    return;
+  }
+
+  const secondary = await User.findById(occurrence.assignedToUserId).select(
+    "profile.fullName",
+  );
+  const title = occurrence.snapshot?.title || "a task";
+  const caregiverName = caregiver.profile?.fullName?.split(" ")[0] || "there";
+  const secondaryName = secondary?.profile?.fullName || "Your care receiver";
+  const doneAt = new Date(occurrence.completion?.completedAt || occurrence.dueAt);
+  const late = occurrence.completion?.timing === "late";
+
+  const dateLine = doneAt.toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+  const timeLine = doneAt.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  await sendEmail({
+    email: caregiver.profile.emailNormalized,
+    subject: `Careminder: ${secondaryName} completed "${title}"`,
+    text:
+      `Hi ${caregiverName},\n\n` +
+      `${secondaryName} marked "${title}" as completed on ${dateLine} at ${timeLine} ` +
+      `(${late ? "late" : "on time"}).\n\n` +
+      `Open the app to see the completion photo and note.\n\n— Careminder`,
+  });
+}
+
+/**
  * Records a real completion.
  *
  * Guarded by a conditional update so two taps, or a replayed offline mutation,
@@ -453,6 +515,12 @@ async function completeOccurrence(occurrenceId, input, actor, context) {
     ip: context.ip,
     metadata: { outcome: input.outcome, timing },
   });
+
+  if (input.outcome === "completed") {
+    emailCaregiverOnCompletion(updated).catch((error) => {
+      console.error(`Completion email failed: ${error?.message || error}`);
+    });
+  }
 
   return { occurrence: toOccurrenceView(updated), replayed: false };
 }

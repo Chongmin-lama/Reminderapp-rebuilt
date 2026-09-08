@@ -28,6 +28,7 @@ const recurrence = require("../../src/services/recurrence.service");
 const content = require("../../src/services/notification-content.service");
 const {
   PEOPLE,
+  SUPPORTER_LABEL,
   TASK_TEMPLATES,
   REFLECTIONS,
   COMPLETION_NOTES,
@@ -207,7 +208,7 @@ async function seedConnections({ primaries, secondaries }) {
         {
           $set: {
             careRole: "supporter",
-            relationshipLabel: "Son",
+            relationshipLabel: SUPPORTER_LABEL[person.key] || "Family",
             status: "active",
             consent: {
               assertedByPrimaryAt: now,
@@ -705,13 +706,13 @@ function printCredentials() {
   }
 
   log("\nWHAT TO LOOK AT");
-  log("  - Log in as Maya to see two care receivers on one dashboard.");
-  log("  - Log in as Bikash: he supports Ram too, but cannot see completion");
+  log("  - Log in as Sarah to see two care receivers on one dashboard.");
+  log("  - Log in as Michael: he supports Thomas too, but cannot see completion");
   log("    notes or manage tasks (per-flag sharing, not all-or-nothing).");
-  log("  - Log in as Sunita: Gita's recent week declined, so an Activity Alert");
+  log("  - Log in as Olivia: Grace's recent week declined, so an Activity Alert");
   log("    is open on her dashboard.");
-  log("  - Log in as Sunita and try to reach Ram's data: it returns 404.");
-  log("  - Ram's device has large text, large buttons and high contrast set.");
+  log("  - Log in as Olivia and try to reach Thomas's data: it returns 404.");
+  log("  - Thomas's device has large text, large buttons and high contrast set.");
   log("=".repeat(70) + "\n");
 }
 

@@ -105,13 +105,13 @@ All people are fictional. Created by `npm run db:seed`.
 
 | Role | Login | Password |
 |---|---|---|
-| Admin | `admin@carecheck.local` | `AdminDemo123!` |
-| Caregiver (Maya) | `+9779801000001` | `CareTaker123!` |
-| Caregiver (Bikash) | `+9779801000002` | `CareTaker123!` |
-| Caregiver (Sunita) | `+9779801000003` | `CareTaker123!` |
-| Care receiver (Ram) | `ram.shrestha` | `CareReceiver123!` |
-| Care receiver (Kamala) | `kamala.shrestha` | `CareReceiver123!` |
-| Care receiver (Gita) | `gita.rai` | `CareReceiver123!` |
+| Admin | `admin@careminder.local` | `AdminDemo123!` |
+| Caregiver (Sarah) | `+15550100001` | `CareTaker123!` |
+| Caregiver (Michael) | `+15550100002` | `CareTaker123!` |
+| Caregiver (Olivia) | `+15550100003` | `CareTaker123!` |
+| Care receiver (Thomas) | `thomas.carter` | `CareReceiver123!` |
+| Care receiver (Emily) | `emily.carter` | `CareReceiver123!` |
+| Care receiver (Grace) | `grace.reyes` | `CareReceiver123!` |
 
 Caregivers sign in with a phone number, care receivers with a username, and the
 admin with an email — three separate login screens for three separate identity
@@ -119,16 +119,16 @@ types.
 
 ### What the demo data demonstrates
 
-- **Maya** supports two people, so her dashboard shows a multi-person view.
-- **Bikash** also supports Ram, as a *supporter* rather than the owner. He can
-  see task status but not completion notes, demonstrating per-flag sharing
+- **Sarah** supports two people, so her dashboard shows a multi-person view.
+- **Michael** also supports Thomas, as a *supporter* rather than the owner. He
+  can see task status but not completion notes, demonstrating per-flag sharing
   rather than an all-or-nothing connection (research gap 2).
-- **Gita's** most recent week declines sharply, so an Activity Alert is open on
-  Sunita's dashboard (objective 3).
-- **Sunita** cannot reach Ram's data at all — the API returns 404, not 403, so
-  probing cannot confirm another care network exists (acceptance test 21).
-- **Ram's** device has large text, large buttons and high contrast set. Log in
-  as Ram and open Settings to see the toggles change the screen you are on.
+- **Grace's** most recent week declines sharply, so an Activity Alert is open on
+  Olivia's dashboard (objective 3).
+- **Olivia** cannot reach Thomas's data at all — the API returns 404, not 403,
+  so probing cannot confirm another care network exists (acceptance test 21).
+- **Thomas's** device has large text, large buttons and high contrast set. Log in
+  as Thomas and open Settings to see the toggles change the screen you are on.
 - Check-in history contains both private and shared reflections, so the privacy
   rules have real data to enforce (acceptance tests 19 and 20).
 

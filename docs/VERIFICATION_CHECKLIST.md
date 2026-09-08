@@ -41,42 +41,42 @@ npm run android              # or: npm run ios
 
 ## 2. Walk the acceptance tests
 
-Log in as **Maya** (`+9779801000001` / `CareTaker123!`) unless stated.
+Log in as **Sarah** (`+15550100001` / `CareTaker123!`) unless stated.
 
 | # | Test | Do this | Expect |
 |---|---|---|---|
 | 1 | Primary registers | Register a new caregiver | Account created, redirected to login |
-| 2 | Primary logs in | Log in as Maya | Dashboard with 2 care receivers |
+| 2 | Primary logs in | Log in as Sarah | Dashboard with 2 care receivers |
 | 3 | Primary creates Secondary | People → Add → fill in → create | Handover screen with username + temp password |
-| 4 | Secondary logs in | Log out, log in as `ram.shrestha` / `CareReceiver123!` | Home screen showing next task |
+| 4 | Secondary logs in | Log out, log in as `thomas.carter` / `CareReceiver123!` | Home screen showing next task |
 | 5 | Primary creates task | Dashboard → Assign a new task | Task created; occurrences generated |
-| 6 | Secondary sees task | As Ram, Tasks tab | The new task appears under "To do now" or "Later" |
+| 6 | Secondary sees task | As Thomas, Tasks tab | The new task appears under "To do now" or "Later" |
 | 7 | Secondary completes task | Tap task → Mark as done | Confirmation, task shows "Finished" |
-| 8 | Primary sees completion | As Maya, pull to refresh dashboard | Completed count increased; Tasks tab shows time + on-time/late |
+| 8 | Primary sees completion | As Sarah, pull to refresh dashboard | Completed count increased; Tasks tab shows time + on-time/late |
 | 9 | Secondary misses task | Create a task with a past time, then `npm run jobs:run-once` | Task state becomes `missed` |
-| 10 | Primary gets missed-task alert | Maya → Notifications | "Ram missed a task" |
-| 11 | Secondary completes check-in | As Ram, Check-in tab, answer all five | Success screen |
-| 12 | Primary sees check-in status | Maya → tap a person → Daily check-in | Today's answers, streak, 30-day misses |
+| 10 | Primary gets missed-task alert | Sarah → Notifications | "Thomas missed a task" |
+| 11 | Secondary completes check-in | As Thomas, Check-in tab, answer all five | Success screen |
+| 12 | Primary sees check-in status | Sarah → tap a person → Daily check-in | Today's answers, streak, 30-day misses |
 | 13 | Secondary misses check-in | Set check-in time to earlier today, run `npm run jobs:run-once` | Check-in state becomes `missed` |
-| 14 | Primary gets missed check-in alert | Maya → Notifications | "Ram has not checked in" |
-| 15 | Primary views report | Maya → Reports tab | Real figures for 7 and 30 days |
+| 14 | Primary gets missed check-in alert | Sarah → Notifications | "Thomas has not checked in" |
+| 15 | Primary views report | Sarah → Reports tab | Real figures for 7 and 30 days |
 | 16 | Primary exports PDF | Reports → Export as PDF | Share sheet with a real PDF |
 | 17 | Primary exports CSV | Reports → Export as CSV | Share sheet with a real CSV |
-| 18 | Secondary changes privacy | As Ram, Profile → What I share → toggle "Notes I add to a task" off | Saves; as Maya the note now shows "not shared with you" |
-| 19 | Private reflection hidden | As Ram, check in with a note set to "Only me". As Maya, view the check-in | "Ram wrote a note today and kept it private" |
-| 20 | Admin cannot read reflection | Log in as `admin@carecheck.local` / `AdminDemo123!` | No screen anywhere exposes reflection text |
-| 21 | No cross-user access | Log in as Sunita (`+9779801000003`) | Only Gita appears; Ram is unreachable |
+| 18 | Secondary changes privacy | As Thomas, Profile → What I share → toggle "Notes I add to a task" off | Saves; as Sarah the note now shows "not shared with you" |
+| 19 | Private reflection hidden | As Thomas, check in with a note set to "Only me". As Sarah, view the check-in | "Thomas wrote a note today and kept it private" |
+| 20 | Admin cannot read reflection | Log in as `admin@careminder.local` / `AdminDemo123!` | No screen anywhere exposes reflection text |
+| 21 | No cross-user access | Log in as Olivia (`+15550100003`) | Only Grace appears; Thomas is unreachable |
 | 22 | Suspended user cannot log in | Admin → Users → a caregiver → Suspend. Try logging in as them | Rejected; an existing session is also ended |
 | 23 | Notification failure logged | Admin → Delivery status | Failed pushes listed with a failure code |
-| 24 | Accessibility affects UI | As Ram, Settings → toggle "Bigger text" and "Strong colours" | The screen you are on visibly changes |
+| 24 | Accessibility affects UI | As Thomas, Settings → toggle "Bigger text" and "Strong colours" | The screen you are on visibly changes |
 
 ---
 
 ## 3. Things worth showing a supervisor
 
-- **Gita's dashboard** (log in as Sunita): her recent week declined, so an
+- **Grace's dashboard** (log in as Olivia): her recent week declined, so an
   Activity Alert is open. Note that the alert always renders its disclaimer.
-- **Bikash** (`+9779801000002`) also supports Ram, as a *supporter* rather than
+- **Michael** (`+15550100002`) also supports Thomas, as a *supporter* rather than
   owner. He can see task status but not completion notes — per-flag sharing,
   not an all-or-nothing connection. This is research gap 2.
 - **`npm run jobs:run-once`** triggers a monitoring pass immediately rather than

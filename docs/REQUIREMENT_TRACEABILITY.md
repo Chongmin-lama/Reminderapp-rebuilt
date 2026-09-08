@@ -83,8 +83,8 @@ supporters. Crucially, additional caregivers are gated on the Secondary user's
 own `permissions.allowAdditionalCaregivers` flag, so control of the care network
 stays with the person being supported. The `one_owner_per_secondary` unique
 partial index enforces exactly one owner. The seed dataset demonstrates this:
-Ram is supported by his daughter (owner) and his son (supporter, with reduced
-permissions).
+Thomas is supported by his daughter Sarah (owner) and his son Michael
+(supporter, with reduced permissions).
 
 ### Gap 3 — Absence of task completion tracking / activity visibility
 
@@ -178,7 +178,7 @@ schema rather than by convention.
 | **Location sharing / tracking** | **0%** | **Deliberately absent** | `EXCLUDED` |
 
 **Personalised reminders (60.6%).** `notification-content.service.js` names the
-caregiver: *"Maya asked you to water the plants at 10:30 AM."* This is
+caregiver: *"Sarah asked you to water the plants at 10:30 AM."* This is
 reconciled with the 63.3% who rated privacy 4–5/5 by one rule — a preview may
 say **who** and **when**, never **what-about-your-health**. Medication and
 personal-care task titles are generalised to "a task" even when previews are not

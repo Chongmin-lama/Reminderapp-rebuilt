@@ -11,12 +11,12 @@
  *
  *   Gap 1 (completion verification) -- completed occurrences carry a real
  *          completion record with timestamp, timing and notes.
- *   Gap 2 (collaborative care)      -- Ram has TWO caregivers: his daughter as
- *          owner and his son as an additional supporter.
+ *   Gap 2 (collaborative care)      -- Thomas has TWO caregivers: his daughter
+ *          as owner and his son as an additional supporter.
  *   Gap 3 (activity visibility)     -- 30 days of history so the dashboard and
  *          reports have real trends rather than a single day.
  *   Gap 4 (elderly usability)       -- accessibility settings are pre-set on
- *          Ram's device so the effect is visible immediately.
+ *          Thomas's device so the effect is visible immediately.
  *   Gap 5 (privacy)                 -- reflections exist in both private and
  *          shared states, and one caregiver has reduced permissions.
  */
@@ -33,32 +33,32 @@ function createRandom(seed = 20260830) {
 const PEOPLE = Object.freeze({
   admin: {
     fullName: "System Administrator",
-    email: "admin@carecheck.local",
+    email: "admin@careminder.local",
     password: "AdminDemo123!",
   },
 
   primaries: [
     {
-      key: "maya",
-      fullName: "Maya Shrestha",
-      phone: "+9779801000001",
-      email: "maya.demo@carecheck.local",
+      key: "sarah",
+      fullName: "Sarah Carter",
+      phone: "+15550100001",
+      email: "sarah.demo@careminder.local",
       password: "CareTaker123!",
-      note: "Daughter caring for both parents. The main demonstration account.",
+      note: "Daughter caring for her elderly parents. The main demonstration account.",
     },
     {
-      key: "bikash",
-      fullName: "Bikash Shrestha",
-      phone: "+9779801000002",
-      email: "bikash.demo@carecheck.local",
+      key: "michael",
+      fullName: "Michael Carter",
+      phone: "+15550100002",
+      email: "michael.demo@careminder.local",
       password: "CareTaker123!",
-      note: "Maya's brother. Added as a SUPPORTER on Ram, to show multi-caregiver care.",
+      note: "Sarah's brother. Added as a SUPPORTER on Thomas, to show multi-caregiver care.",
     },
     {
-      key: "sunita",
-      fullName: "Sunita Rai",
-      phone: "+9779801000003",
-      email: "sunita.demo@carecheck.local",
+      key: "olivia",
+      fullName: "Olivia Reyes",
+      phone: "+15550100003",
+      email: "olivia.demo@careminder.local",
       password: "CareTaker123!",
       note: "Unrelated caregiver. Exists so cross-user isolation can be demonstrated.",
     },
@@ -66,14 +66,14 @@ const PEOPLE = Object.freeze({
 
   secondaries: [
     {
-      key: "ram",
-      fullName: "Ram Shrestha",
-      username: "ram.shrestha",
+      key: "thomas",
+      fullName: "Thomas Carter",
+      username: "thomas.carter",
       password: "CareReceiver123!",
-      dateOfBirth: "1948-04-12",
+      dateOfBirth: "1946-04-12",
       relationshipLabel: "Father",
-      ownerKey: "maya",
-      supporterKeys: ["bikash"],
+      ownerKey: "sarah",
+      supporterKeys: ["michael"],
       checkInMinute: 480, // 08:00
       missedAfterMinutes: 60,
       // Highest-need profile: the accessibility settings the report calls for.
@@ -85,13 +85,13 @@ const PEOPLE = Object.freeze({
       reliability: 0.88,
     },
     {
-      key: "kamala",
-      fullName: "Kamala Shrestha",
-      username: "kamala.shrestha",
+      key: "emily",
+      fullName: "Emily Carter",
+      username: "emily.carter",
       password: "CareReceiver123!",
-      dateOfBirth: "1952-09-02",
+      dateOfBirth: "1950-09-02",
       relationshipLabel: "Mother",
-      ownerKey: "maya",
+      ownerKey: "sarah",
       supporterKeys: [],
       checkInMinute: 540, // 09:00
       missedAfterMinutes: 90,
@@ -99,13 +99,13 @@ const PEOPLE = Object.freeze({
       reliability: 0.95,
     },
     {
-      key: "gita",
-      fullName: "Gita Rai",
-      username: "gita.rai",
+      key: "grace",
+      fullName: "Grace Reyes",
+      username: "grace.reyes",
       password: "CareReceiver123!",
-      dateOfBirth: "1955-01-25",
+      dateOfBirth: "1953-01-25",
       relationshipLabel: "Mother",
-      ownerKey: "sunita",
+      ownerKey: "olivia",
       supporterKeys: [],
       checkInMinute: 450, // 07:30
       missedAfterMinutes: 45,
@@ -119,11 +119,20 @@ const PEOPLE = Object.freeze({
 });
 
 /**
+ * The label used for a SUPPORTER care relationship. The owner is recorded per
+ * person above; this is the family label shown for additional caregivers
+ * (research gap 2).
+ */
+const SUPPORTER_LABEL = Object.freeze({
+  thomas: "Son",
+});
+
+/**
  * Task templates. Categories cover the full set the report specifies, including
  * medication tracking as a REMINDER feature (never a medical decision system).
  */
 const TASK_TEMPLATES = Object.freeze({
-  ram: [
+  thomas: [
     {
       title: "Take morning blood pressure tablet",
       description: "One tablet with breakfast, with a full glass of water.",
@@ -135,7 +144,7 @@ const TASK_TEMPLATES = Object.freeze({
       requireCompletionImage: false,
     },
     {
-      title: "Morning walk in the garden",
+      title: "Morning walk around the block",
       description: "Fifteen minutes, or less if it is raining.",
       category: "exercise",
       priority: "normal",
@@ -157,8 +166,8 @@ const TASK_TEMPLATES = Object.freeze({
       recurrence: { frequency: "daily", interval: 1 },
     },
     {
-      title: "Clinic appointment",
-      description: "Regular check-up. Bikash will drive.",
+      title: "Doctor's appointment",
+      description: "Regular check-up. Michael will drive.",
       category: "appointment",
       priority: "high",
       startMinute: 660, // 11:00
@@ -166,7 +175,7 @@ const TASK_TEMPLATES = Object.freeze({
       recurrence: { frequency: "monthly", interval: 1, monthDays: [15] },
     },
   ],
-  kamala: [
+  emily: [
     {
       title: "Take calcium tablet",
       category: "medication",
@@ -184,7 +193,7 @@ const TASK_TEMPLATES = Object.freeze({
       recurrence: { frequency: "daily", interval: 1 },
     },
     {
-      title: "Water the plants",
+      title: "Water the houseplants",
       category: "household",
       priority: "normal",
       startMinute: 990, // 16:30
@@ -192,7 +201,7 @@ const TASK_TEMPLATES = Object.freeze({
       recurrence: { frequency: "weekly", interval: 1, weekdays: [2, 5] },
     },
   ],
-  gita: [
+  grace: [
     {
       title: "Take diabetes tablet",
       category: "medication",
@@ -238,7 +247,7 @@ const REFLECTIONS = Object.freeze([
     visibility: "private",
   },
   {
-    text: "Maya called in the evening. That always helps.",
+    text: "Sarah called in the evening. That always helps.",
     visibility: "shared",
   },
   {
@@ -301,6 +310,7 @@ function answersForDay(random, wentWell) {
 
 module.exports = {
   PEOPLE,
+  SUPPORTER_LABEL,
   TASK_TEMPLATES,
   REFLECTIONS,
   COMPLETION_NOTES,

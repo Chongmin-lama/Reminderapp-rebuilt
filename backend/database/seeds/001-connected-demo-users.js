@@ -10,14 +10,14 @@ const User = require("../../src/models/user.model");
 
 const DEMO = Object.freeze({
   careTaker: {
-    fullName: "Asha Shrestha",
-    phone: "+9779812345678",
-    email: "asha.demo@carecheck.local",
+    fullName: "Sarah Carter",
+    phone: "+15550100001",
+    email: "sarah.demo@careminder.local",
     password: "CareTaker123!",
   },
   careReceiver: {
-    fullName: "Ram Shrestha",
-    username: "ram.receiver",
+    fullName: "Thomas Carter",
+    username: "thomas.carter",
     password: "CareReceiver123!",
   },
 });

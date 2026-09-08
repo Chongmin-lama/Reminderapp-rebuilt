@@ -172,8 +172,8 @@ Findings are summarised in the conversation and expanded in
   activity alert. Idempotent by identity, and refuses to run against
   NODE_ENV=production.
 - The dataset is shaped to evidence each research gap rather than to look full:
-  Ram has two caregivers with DIFFERENT permissions (gap 2), Gita's recent week
-  declines so the baseline rule fires (objective 3), Sunita is an unrelated
+  Thomas has two caregivers with DIFFERENT permissions (gap 2), Grace's recent
+  week declines so the baseline rule fires (objective 3), Olivia is an unrelated
   caregiver so cross-network isolation can be demonstrated (acceptance test 21),
   and reflections exist in both private and shared states (tests 19-20).
 - A deterministic PRNG makes the demo identical on every machine.
@@ -224,7 +224,7 @@ Shared infrastructure first, so the remaining screens do not each reinvent it:
 Screens converted from mock data to the real API:
 
 - **Caregiver dashboard** — replaced a hardcoded stats array and a fixed
-  "Ram - Checked in - Doing well" banner. Per-person cards, overdue warnings,
+  "Thomas - Checked in - Doing well" banner. Per-person cards, overdue warnings,
   and activity alerts that always render their disclaimer alongside the signal.
   Permission-withheld sections say so rather than showing a misleading zero.
 - **Secondary task list** — replaced the `secondaryTasks` array. Groups by what
@@ -445,10 +445,9 @@ the full test suite and typecheck:
   "CareCheck" title, so it failed after the rename. The test now expects
   "Careminder", and the remaining user-facing "CareCheck" strings in the
   notification footer and the primary help screen were aligned to Careminder.
-  Internal identifiers such as the `carecheck.local` demo email domains, the
-  MongoDB docker volume names, the JWT issuer/audience and the local storage
-  keys remain unchanged because they are technical tokens rather than brand
-  text.
+  Internal identifiers such as the MongoDB docker volume names, the JWT
+  issuer/audience and the local storage keys remain unchanged because they are
+  technical tokens rather than brand text.
 - The email-transport test ("an honest failure rather than a false success")
   assumed SMTP was unconfigured, but with SMTP configured in `.env` it was
   attempting a real network send. The test is now environment-independent: it
@@ -460,6 +459,35 @@ the full test suite and typecheck:
   mismatch on the Secondary notifications screen, a missing `onRetry` on the
   edit-task error state, and an un-narrowed empty-string mood on the Secondary
   check-in screen.
+
+## Phase 18 — Demo data refresh (complete)
+
+Replaced the whole demonstration dataset so it matches the Careminder brand and
+a cleaner, more relatable set of characters for presenting the project:
+
+- **New characters**: caregivers Sarah, Michael and Olivia; care receivers
+  Thomas, Emily and Grace. Email/login identifiers moved to the
+  `@careminder.local` domain (`admin@careminder.local`, `thomas.carter`,
+  `emily.carter`, `grace.reyes`) and fictional `+1555010000X` phone numbers.
+- **Relationships preserved for the research gaps**: Sarah owns Thomas and
+  Emily; Michael is a *supporter* on Thomas (per-flag sharing, gap 2); Olivia is
+  an unrelated caregiver (isolation, test 21); Grace's recent week declines so
+  the activity-alert rule fires (objective 3); Thomas carries the accessibility
+  settings.
+- **Tasks and wording refreshed** to fit the new family while keeping the full
+  category coverage (medication, exercise, meal, appointment, household,
+  personal care) and the medication-tracking demonstration.
+- The supporter relationship label is now data-driven
+  (`SUPPORTER_LABEL` in `seed-data.js`) instead of hardcoded `"Son"`, and the
+  minimal seed (`001-connected-demo-users.js`, `npm run db:seed-minimal`) uses
+  the same Sarah / Thomas accounts.
+- Updated every reference in the docs (`README.md`, `VERIFICATION_CHECKLIST.md`,
+  `REQUIREMENT_TRACEABILITY.md`, this file) so the demo login table and
+  acceptance-test walkthrough match the new characters. The `@careminder.local`
+  email-domain assertion in `seed-data.test.js` was updated, and all 170 backend
+  tests still pass.
+- The live seed needs a running MongoDB (`npm run db:seed`); the seed's
+  definitions are validated by the unit tests that run without a database.
 
 ## Current state
 

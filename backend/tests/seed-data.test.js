@@ -240,7 +240,7 @@ test("no real participant contact details appear in the seed", () => {
   for (const email of emails) {
     assert.match(
       email,
-      /@carecheck\.local$/,
+      /@careminder\.local$/,
       `${email} should use the .local demo domain`,
     );
   }

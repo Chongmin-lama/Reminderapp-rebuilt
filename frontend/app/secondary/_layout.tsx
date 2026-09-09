@@ -10,7 +10,12 @@ export default function SecondaryLayout() {
           headerShown: false,
           animation: "slide_from_right",
         }}
-      />
+      >
+        <Stack.Screen
+          name="reminder-alert"
+          options={{ animation: "fade", gestureEnabled: false }}
+        />
+      </Stack>
     </RoleGuard>
   );
 }

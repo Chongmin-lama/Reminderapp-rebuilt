@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { router } from "expo-router";
 import * as Application from "expo-application";
 import * as Device from "expo-device";
 import Constants, { ExecutionEnvironment } from "expo-constants";
@@ -28,6 +29,21 @@ let notificationsModule: NotificationsModule | null = null;
 
 // Keep a reference to the voice player so garbage collection does not stop it.
 let activeVoicePlayer: { play: () => void; remove: () => void } | null = null;
+
+// The occurrence id whose full-screen reminder is currently on screen, so
+// overlapping notifications replace rather than stack over it.
+let activeReminderOccurrenceId: string | null = null;
+
+/** Forget the current full-screen reminder (call when leaving that screen). */
+export function resetActiveReminderRoute() {
+  activeReminderOccurrenceId = null;
+}
+
+/** Hide every notification iconically held by this app (banners/list entry). */
+export async function dismissAllSystemNotifications() {
+  const Notifications = await loadNotifications();
+  await Notifications.dismissAllNotificationsAsync();
+}
 
 async function loadNotifications() {
   notificationsModule ??= await import("expo-notifications");
@@ -188,6 +204,7 @@ export function useDeviceRegistration() {
     if (status !== "authenticated") return;
 
     let cancelled = false;
+    let receivedSubscription: { remove: () => void } | null = null;
 
     (async () => {
       try {
@@ -208,6 +225,35 @@ export function useDeviceRegistration() {
             };
           },
         });
+
+        // Full-screen takeover on the care receiver's phone: a reminder that
+        // needs them shows an overlay instead of just a banner. Replaces the
+        // current screen so several reminders cannot stack over each other.
+        if (role === "secondary") {
+          receivedSubscription = Notifications.addNotificationReceivedListener(
+            (notification) => {
+              const data = notification.request.content.data as
+                | Record<string, unknown>
+                | undefined;
+              const taskOccurrenceId =
+                typeof data?.taskOccurrenceId === "string"
+                  ? data.taskOccurrenceId
+                  : undefined;
+              if (!taskOccurrenceId) return;
+              if (taskOccurrenceId === activeReminderOccurrenceId) return;
+              activeReminderOccurrenceId = taskOccurrenceId;
+              router.replace({
+                pathname: "/secondary/reminder-alert",
+                params: {
+                  taskOccurrenceId,
+                  title: notification.request.content.title || "Careminder reminder",
+                  body: notification.request.content.body || undefined,
+                },
+              } as never);
+            },
+          );
+          if (cancelled) receivedSubscription.remove();
+        }
 
         if (Platform.OS === "android") {
           await Notifications.setNotificationChannelAsync("carecheck", {
@@ -262,6 +308,7 @@ export function useDeviceRegistration() {
 
     return () => {
       cancelled = true;
+      receivedSubscription?.remove();
     };
   }, [role, status]);
 }

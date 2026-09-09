@@ -218,6 +218,8 @@ export type CreateSecondaryUserInput = {
   relationshipLabel: string;
   username: string;
   temporaryPassword: string;
+  /** Whether the person must choose their own password at first login. */
+  mustChangePassword?: boolean;
   phone?: string;
   dateOfBirth?: string;
   timezone?: string;
@@ -534,6 +536,7 @@ export type SecondaryHomeResponse = {
       total: number;
       completed: number;
       remaining: number;
+      missed: number;
       nextUp: { id: string; title?: string; category?: string; dueAt: string } | null;
       topTasks: {
         id: string;

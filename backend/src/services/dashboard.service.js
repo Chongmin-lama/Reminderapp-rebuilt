@@ -349,6 +349,7 @@ async function getSecondaryHome(actor, { now = new Date() } = {}) {
 
   const remaining = occurrences.filter((item) => item.state === "scheduled");
   const done = occurrences.filter((item) => item.state === "completed").length;
+  const missed = occurrences.filter((item) => item.state === "missed").length;
 
   return {
     fullName: user?.profile?.fullName,
@@ -358,6 +359,7 @@ async function getSecondaryHome(actor, { now = new Date() } = {}) {
       total: occurrences.length,
       completed: done,
       remaining: remaining.length,
+      missed,
       nextUp: remaining[0]
         ? {
             id: String(remaining[0]._id),

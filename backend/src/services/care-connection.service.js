@@ -114,9 +114,10 @@ async function createSecondaryUser(input, actor, context) {
           },
           auth: {
             passwordHash,
-            // The caregiver never keeps the credential: the Secondary user is
-            // required to replace this temporary password at first login.
-            mustChangePassword: true,
+            // The caregiver keeps control here: if they chose "must change
+            // password", the Secondary user swaps this temporary credential for
+            // their own at first login and the caregiver never sees it again.
+            mustChangePassword: input.mustChangePassword !== false,
             temporaryPasswordIssuedAt: now,
             passwordChangedAt: now,
           },

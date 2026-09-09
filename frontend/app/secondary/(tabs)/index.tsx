@@ -172,7 +172,35 @@ export default function SecondaryHomeScreen() {
                   />
                 </View>
               </Pressable>
-            ) : (
+            ) : tasks && tasks.missed > 0 ? (
+              /* Missed tasks are why nextUp is empty. Enough with the green
+                 "all done": tell the truth without making it a punishment. */
+              <View
+                className="mb-4 rounded-3xl p-6"
+                style={{ backgroundColor: "#E7A23B" }}
+              >
+                <View className="flex-row items-center gap-3">
+                  <AppIcon
+                    name="alert-circle"
+                    size={Math.round(40 * theme.scale)}
+                    color="#1E2433"
+                  />
+                  <Text
+                    className="flex-1 font-bold"
+                    style={{ ...type(21), color: "#1E2433" }}
+                  >
+                    You missed {tasks.missed} task
+                    {tasks.missed === 1 ? "" : "s"} today
+                  </Text>
+                </View>
+                <Text
+                  className="mt-3"
+                  style={{ ...type(16), color: "#1E2433E6" }}
+                >
+                  That is okay. They are still listed in My tasks.
+                </Text>
+              </View>
+            ) : tasks && tasks.total > 0 ? (
               <View
                 className="mb-4 items-center rounded-3xl p-8"
                 style={{ backgroundColor: theme.colours.success }}
@@ -187,6 +215,23 @@ export default function SecondaryHomeScreen() {
                   style={{ ...type(22), color: theme.colours.onAccent }}
                 >
                   All your tasks are done
+                </Text>
+              </View>
+            ) : (
+              <View
+                className="mb-4 items-center rounded-3xl p-8"
+                style={{ backgroundColor: theme.colours.surface }}
+              >
+                <AppIcon
+                  name="checkmark-done"
+                  size={Math.round(44 * theme.scale)}
+                  color={theme.colours.accent}
+                />
+                <Text
+                  className="mt-3 text-center font-bold"
+                  style={{ ...type(21), color: theme.colours.text }}
+                >
+                  No tasks scheduled today
                 </Text>
               </View>
             )}

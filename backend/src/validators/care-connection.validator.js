@@ -95,9 +95,10 @@ function validateRelationshipLabel(value, errors) {
  * Creating a Secondary user AND the care relationship in one caregiver action.
  *
  * The Investigation Report's target users cannot reliably self-register, so the
- * Primary user provisions the account with a temporary password. The Secondary
- * user is then forced to set their own password on first login
- * (auth.mustChangePassword), so the caregiver does not retain their credential.
+ * Primary user provisions the account with a temporary password. The caregiver
+ * chooses whether the Secondary user is then forced to set their own password
+ * on first login (auth.mustChangePassword). It defaults to true so the
+ * caregiver does not retain the credential.
  */
 function validateCreateSecondaryUser(body, defaultTimezone) {
   const errors = {};
@@ -112,6 +113,7 @@ function validateCreateSecondaryUser(body, defaultTimezone) {
       "dateOfBirth",
       "username",
       "temporaryPassword",
+      "mustChangePassword",
       "timezone",
       "checkIn",
       "permissions",
@@ -134,6 +136,15 @@ function validateCreateSecondaryUser(body, defaultTimezone) {
     "temporaryPassword",
   );
   const timezone = normalizeTimezone(body.timezone, errors, defaultTimezone);
+
+  let mustChangePassword = true;
+  if (body.mustChangePassword !== undefined) {
+    if (typeof body.mustChangePassword !== "boolean") {
+      addError(errors, "mustChangePassword", "This setting must be true or false.");
+    } else {
+      mustChangePassword = body.mustChangePassword;
+    }
+  }
 
   let checkIn;
   if (body.checkIn !== undefined) {
@@ -213,6 +224,7 @@ function validateCreateSecondaryUser(body, defaultTimezone) {
     dateOfBirth,
     username,
     temporaryPassword,
+    mustChangePassword,
     timezone,
     checkIn,
     permissions,

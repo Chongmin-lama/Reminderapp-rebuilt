@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/app-icon";
@@ -18,10 +18,11 @@ import { ApiClientError } from "@/services/api/client";
  * Creating a care receiver account.
  *
  * The Investigation Report's target users often cannot reliably self-register,
- * so the caregiver provisions the account with a temporary password. The person
- * is then forced to replace it at first login (`mustChangePassword`), so the
- * caregiver does not retain their credential — the account belongs to the
- * person, not to the person who created it.
+ * so the caregiver provisions the account. Unlike the old flow, the caregiver
+ * types the temporary password themselves, so it is something they can actually
+ * read out loud or hand over. They also choose whether the person must replace
+ * it at first login (`mustChangePassword`, on by default) or is allowed to keep
+ * using it.
  */
 
 function FormField({
@@ -33,6 +34,7 @@ function FormField({
   error,
   autoCapitalize = "sentences",
   keyboardType = "default",
+  secureTextEntry = false,
 }: {
   label: string;
   value: string;
@@ -42,22 +44,41 @@ function FormField({
   error?: string;
   autoCapitalize?: "none" | "sentences" | "words";
   keyboardType?: "default" | "phone-pad";
+  secureTextEntry?: boolean;
 }) {
+  const [show, setShow] = useState(false);
   return (
     <View className="mb-4">
       <Text className="mb-2 text-sm font-semibold text-brand-text">
         {label}
       </Text>
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor="#7A8190"
-        autoCapitalize={autoCapitalize}
-        autoCorrect={false}
-        keyboardType={keyboardType}
-        className="min-h-12 rounded-xl border border-slate-200 px-4 text-base text-brand-text"
-      />
+      <View className="flex-row items-center rounded-xl border border-slate-200">
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor="#7A8190"
+          autoCapitalize={autoCapitalize}
+          autoCorrect={false}
+          keyboardType={keyboardType}
+          secureTextEntry={secureTextEntry && !show}
+          className="min-h-12 flex-1 rounded-xl px-4 text-base text-brand-text"
+        />
+        {secureTextEntry ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={show ? "Hide password" : "Show password"}
+            onPress={() => setShow((current) => !current)}
+            className="px-4 py-3 active:opacity-60"
+          >
+            <AppIcon
+              name={show ? "eye-off-outline" : "eye-outline"}
+              size={20}
+              color="#7A8190"
+            />
+          </Pressable>
+        ) : null}
+      </View>
       {error ? (
         <Text className="mt-1 text-sm font-semibold text-brand-error">
           {error}
@@ -84,27 +105,13 @@ function suggestUsername(fullName: string) {
   return cleaned.slice(0, 2).join(".").slice(0, 30);
 }
 
-/**
- * Generates a readable temporary password.
- *
- * Deliberately pronounceable rather than maximally random: the caregiver has to
- * read this to someone over the phone or write it down. It is temporary and
- * must be changed at first login, so readability is the right trade-off here.
- */
-function generateTemporaryPassword() {
-  const words = [
-    "Sun",
-    "Rain",
-    "Blue",
-    "Green",
-    "River",
-    "Tree",
-    "Cloud",
-    "Star",
-  ];
-  const word = words[Math.floor(Math.random() * words.length)];
-  const digits = String(Math.floor(1000 + Math.random() * 9000));
-  return `${word}${digits}`;
+/** Client-side mirror of the backend password rules. */
+function describePasswordError(password: string) {
+  if (!password) return "Choose a temporary password to give them.";
+  if (password.length < 8) return "Use at least 8 characters.";
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password))
+    return "Use at least one letter and one number.";
+  return "";
 }
 
 function formatTime(minutes: number) {
@@ -122,13 +129,15 @@ export default function AddSecondaryScreen() {
   const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
   const [checkInMinute, setCheckInMinute] = useState(480);
-  const [temporaryPassword] = useState(generateTemporaryPassword);
+  const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [mustChangePassword, setMustChangePassword] = useState(true);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const effectiveUsername = username || suggestUsername(fullName);
+  const passwordClientError = describePasswordError(temporaryPassword);
 
   const canSubmit = useMemo(
     () =>
@@ -136,9 +145,10 @@ export default function AddSecondaryScreen() {
         fullName.trim().length >= 2 &&
         relationshipLabel.trim() &&
         effectiveUsername.length >= 3 &&
+        !passwordClientError &&
         !isSubmitting,
       ),
-    [fullName, relationshipLabel, effectiveUsername, isSubmitting],
+    [fullName, relationshipLabel, effectiveUsername, passwordClientError, isSubmitting],
   );
 
   const handleSubmit = async () => {
@@ -154,6 +164,7 @@ export default function AddSecondaryScreen() {
         relationshipLabel: relationshipLabel.trim(),
         username: effectiveUsername,
         temporaryPassword,
+        mustChangePassword,
         phone: phone.trim() || undefined,
         checkIn: { timeMinute: checkInMinute },
       });
@@ -239,23 +250,38 @@ export default function AddSecondaryScreen() {
             error={fieldErrors.username}
           />
 
-          <View className="rounded-xl bg-brand-aqua/50 p-4">
-            <Text className="text-xs font-bold uppercase tracking-[1px] text-brand-navy">
-              Temporary password
-            </Text>
-            <Text className="mt-1 text-2xl font-bold tracking-wider text-brand-text">
-              {temporaryPassword}
-            </Text>
-            <Text className="mt-2 text-xs leading-4 text-[#4E5668]">
-              Give this to them. They will be asked to choose their own password
-              the first time they sign in, so you will not know it afterwards.
-            </Text>
-          </View>
-          {fieldErrors.temporaryPassword ? (
-            <Text className="mt-2 text-sm font-semibold text-brand-error">
-              {fieldErrors.temporaryPassword}
-            </Text>
-          ) : null}
+          <FormField
+            label="Temporary password"
+            value={temporaryPassword}
+            onChangeText={setTemporaryPassword}
+            placeholder="Type a password to give them"
+            autoCapitalize="none"
+            secureTextEntry
+            hint={passwordClientError || "At least 8 characters, with a letter and a number."}
+            error={fieldErrors.temporaryPassword}
+          />
+
+          {/* Whether the person must choose their own password at first login. */}
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: mustChangePassword }}
+            onPress={() => setMustChangePassword((current) => !current)}
+            className="mb-1 flex-row items-start gap-3 rounded-xl bg-brand-aqua/40 p-4 active:opacity-80"
+          >
+            <AppIcon
+              name={mustChangePassword ? "checkmark-circle" : "square-outline"}
+              size={24}
+              color={mustChangePassword ? primaryColors.navy : "#7A8190"}
+            />
+            <View className="flex-1">
+              <Text className="text-sm font-semibold text-brand-text">
+                They must choose their own password after the first login
+              </Text>
+              <Text className="mt-1 text-xs leading-4 text-[#4E5668]">
+                Turn this off to let them keep using the password you type here.
+              </Text>
+            </View>
+          </Pressable>
         </PrimaryCard>
 
         <PrimaryCard>

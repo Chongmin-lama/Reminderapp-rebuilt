@@ -5,17 +5,25 @@ services:
     image: mongodb/mongodb-community-server:8.0-ubi8-slim
     container_name: Carecheckmongodb
     restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
       - carecheck_mongodb_data:/data/db
       - carecheck_mongodb_config:/data/configdb
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 })"]
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "--quiet",
+          "--eval",
+          "try { const s = rs.status(); if (s.members.find(m => m.stateStr === 'PRIMARY')) quit(0); quit(1); } catch (e) { quit(1); }",
+        ]
       interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 10s
+      retries: 10
+      start_period: 15s
 
 volumes:
   carecheck_mongodb_data:

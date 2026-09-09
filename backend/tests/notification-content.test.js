@@ -58,7 +58,7 @@ test("a medication task title never appears in a preview", () => {
   assert.match(message.safePreview, /a task/);
 });
 
-test("a personal-care task title is generalised too", () => {
+test("a caregiver alert names the exact task even for health categories", () => {
   const message = content.missedTask({
     secondaryName: "Ram",
     taskTitle: "Shower and change dressing",
@@ -68,7 +68,21 @@ test("a personal-care task title is generalised too", () => {
     hidePreviews: false,
   });
 
-  assert.ok(!message.safePreview.includes("dressing"));
+  assert.ok(message.safePreview.includes("dressing"));
+});
+
+test("a caregiver alert names a medication task exactly", () => {
+  const message = content.missedTask({
+    secondaryName: "Ram",
+    taskTitle: "Take Metformin 500mg",
+    category: "medication",
+    dueAt: TEN_THIRTY_LOCAL,
+    timezone: KTM,
+    hidePreviews: false,
+  });
+
+  assert.ok(message.safePreview.includes("Metformin"));
+  assert.ok(message.title.includes("missed a task"));
 });
 
 test("private preview mode reveals nothing at all", () => {

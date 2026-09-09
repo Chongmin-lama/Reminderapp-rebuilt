@@ -118,7 +118,7 @@ async function createNotification({
   const preferences = recipient.notificationPreferences || {};
   const message = content.assertPreviewIsSafe(
     build({
-      hidePreviews: preferences.hidePrivateNotificationPreviews !== false,
+      hidePreviews: preferences.hidePrivateNotificationPreviews === true,
       timezone: recipient.profile?.timezone || "UTC",
     }),
     build.source || {},

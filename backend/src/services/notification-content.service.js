@@ -126,28 +126,25 @@ function checkInReminder({ caregiverName, hidePreviews }) {
 }
 
 /**
- * Missed-task alert sent to the caregiver. Names the person and the time, never
- * the medication or the health context.
+ * Missed-task alert sent to the caregiver. Names the person, the exact task,
+ * and the time so the caregiver knows immediately which task needs follow-up.
+ * The caregiver has this notification switched to "notifications visible" by
+ * default; the private-preview flag still forces a neutral fallback.
  */
 function missedTask({
   secondaryName,
   taskTitle,
-  category,
   dueAt,
   timezone,
   hidePreviews,
 }) {
   const who = firstName(secondaryName);
   const when = formatMinute(minuteOfDayInZone(dueAt, timezone));
-  const revealsHealth =
-    category === "medication" || category === "personal_care";
 
   return applyPrivacyMode(
     {
       title: `${who} missed a task`,
-      safePreview: revealsHealth
-        ? `A task due at ${when} has not been marked done.`
-        : `"${truncate(taskTitle, 40)}" due at ${when} has not been marked done.`,
+      safePreview: `"${truncate(taskTitle, 40)}" due at ${when} has not been marked done.`,
     },
     { hidePreviews },
   );
@@ -252,25 +249,6 @@ function assertPreviewIsSafe(content, source = {}) {
     }
   }
   return content;
-}
-
-/**
- * Missed-task notification sent to the Secondary user (care receiver).
- * They see which task they missed so they are aware, and can clear it.
- */
-function missedTaskSecondary({ taskTitle, category, dueAt, timezone, hidePreviews }) {
-  const when = formatMinute(minuteOfDayInZone(dueAt, timezone));
-  const revealsHealth = category === "medication" || category === "personal_care";
-
-  return applyPrivacyMode(
-    {
-      title: "You missed a task",
-      safePreview: revealsHealth
-        ? `A task due at ${when} was not completed.`
-        : `"${truncate(taskTitle, 40)}" was due at ${when} and was not completed.`,
-    },
-    { hidePreviews },
-  );
 }
 
 /**

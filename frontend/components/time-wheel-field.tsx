@@ -51,7 +51,9 @@ export function TimeWheelField({
         className="min-h-14 flex-row items-center rounded-xl border border-slate-200 bg-white px-4 active:opacity-75"
       >
         <AppIcon name="time-outline" size={21} color="#123F4A" />
-        <Text className="ml-3 flex-1 text-base text-brand-text">{value}</Text>
+        <Text className="ml-3 flex-1 text-base text-brand-text">
+          {value || formatTime(selectedDate)}
+        </Text>
         <AppIcon name="chevron-forward" size={20} color="#123F4A" />
       </Pressable>
       {hint ? (
@@ -65,6 +67,7 @@ export function TimeWheelField({
           display="spinner"
           is24Hour
           onChange={handleChange}
+          style={{ width: 320, height: 216, alignSelf: "center" }}
         />
       ) : null}
 
@@ -79,7 +82,7 @@ export function TimeWheelField({
             <View className="rounded-t-3xl bg-white px-5 pb-8 pt-4">
               <View className="mb-2 flex-row items-center justify-between">
                 <Text className="text-lg font-bold text-brand-text">
-                  {label}
+                  {/* {label} */}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
@@ -94,6 +97,7 @@ export function TimeWheelField({
                 mode="time"
                 display="spinner"
                 is24Hour
+                themeVariant="light"
                 onChange={handleChange}
                 style={{ alignSelf: "center" }}
               />

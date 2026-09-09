@@ -74,7 +74,7 @@ export default function SecondarySecurityScreen() {
   useEffect(() => {
     setLoginAlerts(user?.notificationPreferences?.newLoginAlerts ?? true);
     setHidePreviews(
-      user?.notificationPreferences?.hidePrivateNotificationPreviews ?? true,
+      user?.notificationPreferences?.hidePrivateNotificationPreviews ?? false,
     );
   }, [
     user?.notificationPreferences?.newLoginAlerts,

@@ -70,7 +70,7 @@ export default function SecurityScreen() {
     user?.notificationPreferences?.newLoginAlerts ?? true,
   );
   const [hidePreviews, setHidePreviews] = useState(
-    user?.notificationPreferences?.hidePrivateNotificationPreviews ?? true,
+    user?.notificationPreferences?.hidePrivateNotificationPreviews ?? false,
   );
   const [appLock, setAppLock] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -80,7 +80,7 @@ export default function SecurityScreen() {
   useEffect(() => {
     setLoginAlerts(user?.notificationPreferences?.newLoginAlerts ?? true);
     setHidePreviews(
-      user?.notificationPreferences?.hidePrivateNotificationPreviews ?? true,
+      user?.notificationPreferences?.hidePrivateNotificationPreviews ?? false,
     );
   }, [
     user?.notificationPreferences?.newLoginAlerts,

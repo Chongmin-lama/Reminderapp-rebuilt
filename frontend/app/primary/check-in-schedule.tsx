@@ -68,9 +68,9 @@ export default function CheckInScheduleScreen() {
   useEffect(() => {
     if (connection?.checkInSchedule) {
       const s = connection.checkInSchedule;
-      setTime(minuteToTimeString(s.timeMinute));
-      setLeadMinutes(s.reminderLeadMinutes);
-      setMissedAlert(s.missedAlertEnabled);
+      if (Number.isFinite(s.timeMinute)) setTime(minuteToTimeString(s.timeMinute));
+      if (Number.isFinite(s.reminderLeadMinutes)) setLeadMinutes(s.reminderLeadMinutes);
+      if (typeof s.missedAlertEnabled === "boolean") setMissedAlert(s.missedAlertEnabled);
     }
   }, [connection]);
 

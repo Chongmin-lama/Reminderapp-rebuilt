@@ -89,7 +89,7 @@ const notificationPreferencesSchema = new mongoose.Schema(
       timeMinute: { type: Number, min: 0, max: 1439 },
     },
     newLoginAlerts: { type: Boolean, default: true },
-    hidePrivateNotificationPreviews: { type: Boolean, default: true },
+    hidePrivateNotificationPreviews: { type: Boolean, default: false },
   },
   { _id: false, strict: "throw" },
 );

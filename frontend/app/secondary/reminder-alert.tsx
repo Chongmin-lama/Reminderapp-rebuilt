@@ -70,14 +70,22 @@ export default function SecondaryReminderAlertScreen() {
     };
   }, [taskOccurrenceId]);
 
-  const goToTask = () => {
-    resetActiveReminderRoute();
-    if (!taskOccurrenceId) {
-      router.back();
-      return;
-    }
-    router.replace(`/secondary/task/${taskOccurrenceId}` as never);
-  };
+function goHome() {
+  // The overlay is usually pushed over an existing screen, but it can also
+  // replace the root when the app was opened by the alert itself. Backing out
+  // of an empty stack is not a handled action, so fall back to the home tab.
+  if (router.canGoBack()) router.back();
+  else router.replace("/secondary" as never);
+}
+
+const goToTask = () => {
+  resetActiveReminderRoute();
+  if (!taskOccurrenceId) {
+    goHome();
+    return;
+  }
+  router.replace(`/secondary/task/${taskOccurrenceId}` as never);
+};
 
   const snoozeThirty = async () => {
     if (!taskOccurrenceId || isSubmitting) return;
@@ -102,10 +110,10 @@ export default function SecondaryReminderAlertScreen() {
     }
   };
 
-  const close = () => {
-    resetActiveReminderRoute();
-    router.back();
-  };
+const close = () => {
+  resetActiveReminderRoute();
+  goHome();
+};
 
   return (
     <SafeAreaView

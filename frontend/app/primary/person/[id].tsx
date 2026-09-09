@@ -192,9 +192,14 @@ export default function PrimaryPersonScreen() {
                   Today&apos;s tasks
                 </Text>
                 {data.occurrences.map((occurrence) => (
-                  <View
+                  <Pressable
                     key={occurrence.id}
-                    className="flex-row items-center gap-3 border-b border-slate-100 py-3"
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit ${occurrence.title}`}
+                    onPress={() =>
+                      router.push(`/primary/edit-task?id=${occurrence.taskId}` as never)
+                    }
+                    className="flex-row items-center gap-3 border-b border-slate-100 py-3 active:opacity-70"
                   >
                     <AppIcon
                       name={
@@ -221,7 +226,8 @@ export default function PrimaryPersonScreen() {
                         {localTime(occurrence.scheduledStartAt)}
                       </Text>
                     </View>
-                  </View>
+                    <AppIcon name="create-outline" size={18} color="#7A8190" />
+                  </Pressable>
                 ))}
               </PrimaryCard>
             ) : null}

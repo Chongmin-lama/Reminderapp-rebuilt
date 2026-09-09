@@ -7,6 +7,7 @@ import { CompletionPhoto } from "@/components/completion-photo";
 import { EmptyState, ErrorState, LoadingState } from "@/components/data-states";
 import { PrimaryButton, PrimaryCard, PrimaryHeader } from "@/components/primary/primary-ui";
 import { ChoiceChip } from "@/components/secondary-ui";
+import { listConnections } from "@/services/api/care-connections";
 import { listOccurrences } from "@/services/api/tasks";
 import { useApiResource } from "@/hooks/use-api-resource";
 import type { TaskOccurrence } from "@/types/api";
@@ -39,6 +40,35 @@ const STATE_STYLE: Record<string, { label: string; tone: string; text: string }>
 
 function localTime(value: string) {
   return new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+function PersonChip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      className={`rounded-full px-4 active:opacity-75 ${
+        selected ? "border border-brand-navy bg-brand-navy" : "border border-slate-300 bg-white"
+      }`}
+      style={{ minHeight: 44, justifyContent: "center" }}
+    >
+      <Text
+        className={`text-sm font-semibold ${selected ? "text-white" : "text-brand-text"}`}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
 }
 
 function OccurrenceRow({ occurrence }: { occurrence: TaskOccurrence }) {
@@ -111,13 +141,29 @@ function OccurrenceRow({ occurrence }: { occurrence: TaskOccurrence }) {
 
 export default function PrimaryTasksScreen() {
   const [filter, setFilter] = useState<Filter>("all");
+  // Empty string = everyone; otherwise a person's secondary user id.
+  const [personId, setPersonId] = useState("");
 
   const loader = useCallback(async () => {
     const today = new Date().toISOString().slice(0, 10);
-    return (await listOccurrences({ localDate: today, limit: 200 })).data;
-  }, []);
+    return (
+      await listOccurrences({
+        localDate: today,
+        limit: 200,
+        assignedToUserId: personId || undefined,
+      })
+    ).data;
+  }, [personId]);
 
   const { data, isLoading, isRefreshing, error, reload, refresh } = useApiResource(loader);
+
+  const peopleLoader = useCallback(async () => {
+    const response = await listConnections();
+    return (response.data.connections || []).filter(
+      (connection) => connection.status === "active" && connection.secondaryUser,
+    );
+  }, []);
+  const { data: connections } = useApiResource(peopleLoader);
 
   const { visible, counts } = useMemo(() => {
     const all = (data?.occurrences || []).filter((item) => item.state !== "cancelled");
@@ -155,6 +201,33 @@ export default function PrimaryTasksScreen() {
           actionIcon="add"
           onAction={() => router.push("/primary/create-task" as never)}
         />
+
+        {/* Filter by care receiver. The list is useless to a caregiver with
+            several people if everyone's tasks are mixed together. */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          className="mb-4 -mx-5"
+          contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}
+        >
+          <PersonChip
+            label="All people"
+            selected={!personId}
+            onPress={() => setPersonId("")}
+          />
+          {(connections || []).map((connection) => {
+            const user = connection.secondaryUser;
+            if (!user) return null;
+            return (
+              <PersonChip
+                key={connection.id}
+                label={user.fullName.split(" ")[0] || user.fullName}
+                selected={personId === user.id}
+                onPress={() => setPersonId(user.id)}
+              />
+            );
+          })}
+        </ScrollView>
 
         {isLoading ? (
           <LoadingState message="Loading today's tasks…" />

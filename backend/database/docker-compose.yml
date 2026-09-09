@@ -12,18 +12,37 @@ services:
       - carecheck_mongodb_data:/data/db
       - carecheck_mongodb_config:/data/configdb
     healthcheck:
-      test:
-        [
-          "CMD",
-          "mongosh",
-          "--quiet",
-          "--eval",
-          "try { const s = rs.status(); if (s.members.find(m => m.stateStr === 'PRIMARY')) quit(0); quit(1); } catch (e) { quit(1); }",
-        ]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 })"]
       interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 15s
+      retries: 5
+      start_period: 10s
+
+  # One-shot bootstrap: turns the single-node mongod into replica set rs0 and
+  # makes it PRIMARY. Idempotent, so it is safe on a fresh volume or on a box
+  # that is already initialized. Transactions (txnNumber) then work for the
+  # backend, which connects with replicaSet=rs0&directConnection=true.
+  mongodb-init:
+    image: mongodb/mongodb-community-server:8.0-ubi8-slim
+    container_name: Carecheckmongodb-init
+    restart: "no"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    command: >
+      mongosh "mongodb://mongodb:27017/?directConnection=true" --quiet --eval '
+        try {
+          const s = rs.status();
+          print("replSet already initialized: " + s.members[0].stateStr);
+        } catch (e) {
+          if (String(e).includes("no replset config") || e.codeName === "NotYetInitialized") {
+            rs.initiate({ _id: "rs0", members: [ { _id: 0, host: "mongodb:27017" } ] });
+            print("replSet rs0 initiated");
+          } else {
+            throw e;
+          }
+        }
+      '
 
 volumes:
   carecheck_mongodb_data:

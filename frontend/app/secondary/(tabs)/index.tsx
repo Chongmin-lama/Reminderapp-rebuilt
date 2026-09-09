@@ -21,6 +21,7 @@ import {
   useAccessibility,
   useScaledType,
 } from "@/services/accessibility/accessibility-context";
+import { rescheduleLocalTaskReminders } from "@/services/device/use-device-registration";
 import { useApiResource } from "@/hooks/use-api-resource";
 
 /**
@@ -75,6 +76,10 @@ export default function SecondaryHomeScreen() {
           if (!cancelled) setUnreadCount(response.data.unreadCount);
         })
         .catch(() => {});
+
+      // Re-sync the phone's reminder schedule on every visit to this screen so
+      // tasks created (or completed/missed) since the last visit are reflected.
+      rescheduleLocalTaskReminders().catch(() => {});
       return () => {
         cancelled = true;
       };

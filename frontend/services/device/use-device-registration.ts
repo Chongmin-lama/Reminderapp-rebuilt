@@ -46,6 +46,12 @@ async function cacheVoiceReminder(occurrence: TaskOccurrence): Promise<string | 
     if (!asset) return null;
 
     const localUri = `${FileSystem.cacheDirectory}voice-${occurrence.id}${asset.mimeType?.includes("mp4") ? ".m4a" : ".mp4"}`;
+
+    // Re-syncing the schedule runs often; do not re-download a voice that is
+    // already cached.
+    const existing = await FileSystem.getInfoAsync(localUri);
+    if (existing.exists) return localUri;
+
     const headers = await fileAuthHeaders();
     const result = await FileSystem.downloadAsync(fileUrl(asset.id), localUri, {
       headers: headers as Record<string, string>,
@@ -146,6 +152,21 @@ async function scheduleLocalTaskReminders(
   }
 }
 
+/**
+ * Refreshes the local reminder schedule from today's occurrences.
+ *
+ * Scheduling only happens for occurrences the phone knew about at the time of
+ * the call, so this must be re-run (e.g. when the home screen regains focus)
+ * for tasks created after the device registered. Idempotent: it cancels the
+ * existing schedule and rebuilds it from current data.
+ */
+export async function rescheduleLocalTaskReminders() {
+  if (Platform.OS === "web") return;
+  const today = new Date().toISOString().slice(0, 10);
+  const response = await listOccurrences({ localDate: today });
+  await scheduleLocalTaskReminders(response.data.occurrences);
+}
+
 export async function getInstallationId(): Promise<string> {
   if (Platform.OS === "web") return "web-installation-placeholder";
 
@@ -231,11 +252,7 @@ export function useDeviceRegistration() {
         });
 
         if (role === "secondary" && granted) {
-          const today = new Date().toISOString().slice(0, 10);
-          const response = await listOccurrences({ localDate: today });
-          if (!cancelled) {
-            await scheduleLocalTaskReminders(response.data.occurrences);
-          }
+          await rescheduleLocalTaskReminders();
         }
       } catch {
         // Registration is best-effort. Losing it costs push notifications, not

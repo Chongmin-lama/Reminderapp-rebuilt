@@ -5,13 +5,34 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PrimaryButton, primaryColors } from "@/components/primary/primary-ui";
 
+function firstWord(value?: string) {
+  if (!value) return "";
+  return value.trim().split(/\s+/)[0];
+}
+
+function formatStartTime(value?: string) {
+  if (!value) return "";
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (!match) return value;
+  const hours = Number(match[1]);
+  const minutes = match[2];
+  const period = hours >= 12 ? "PM" : "AM";
+  const displayHour = hours % 12 === 0 ? 12 : hours % 12;
+  return `${displayHour}:${minutes} ${period}`;
+}
+
 export default function PrimaryTaskCreatedSuccessScreen() {
-  const { id = "new-task", title = "New task", mode } = useLocalSearchParams<{
-    id?: string;
-    title?: string;
-    mode?: string;
-  }>();
+  const { id = "new-task", title = "New task", mode, receiverName, startTime } =
+    useLocalSearchParams<{
+      id?: string;
+      title?: string;
+      mode?: string;
+      receiverName?: string;
+      startTime?: string;
+    }>();
   const wasUpdated = mode === "updated";
+  const name = firstWord(receiverName);
+  const shownName = name || "they";
 
   return (
     <SafeAreaView className="flex-1 bg-white px-6" edges={["top", "bottom", "left", "right"]}>
@@ -23,13 +44,20 @@ export default function PrimaryTaskCreatedSuccessScreen() {
           Task {wasUpdated ? "updated" : "created"}!
         </Text>
         <Text className="mt-3 text-center text-base leading-6 text-[#687572]">
-          “{title}” is ready. Ram can see it in his task list and will receive the reminders you set.
+          “{title}” is ready.
+          {receiverName
+            ? ` ${shownName} can see it in their task list and will receive the reminders you set.`
+            : " Your care receiver can see it in their task list and will receive the reminders you set."}
         </Text>
 
-        <View className="mt-6 flex-row items-center gap-2 rounded-full bg-brand-aqua px-4 py-2">
-          <AppIcon name="notifications" size={19} color={primaryColors.navy} />
-          <Text className="font-semibold text-brand-navy">First reminder: 15 minutes before</Text>
-        </View>
+        {startTime ? (
+          <View className="mt-6 flex-row items-center gap-2 rounded-full bg-brand-aqua px-4 py-2">
+            <AppIcon name="notifications" size={19} color={primaryColors.navy} />
+            <Text className="font-semibold text-brand-navy">
+              First reminder: {formatStartTime(startTime)}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <View className="mb-4 gap-3">

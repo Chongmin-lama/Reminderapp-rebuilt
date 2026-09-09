@@ -9,6 +9,8 @@ import { PrimaryButton, PrimaryCard, PrimaryHeader } from "@/components/primary/
 import { ChoiceChip } from "@/components/secondary-ui";
 import { listConnections } from "@/services/api/care-connections";
 import { listOccurrences } from "@/services/api/tasks";
+import { useAuth } from "@/services/auth/auth-context";
+import { todayLocalDate } from "@/utils/local-date";
 import { useApiResource } from "@/hooks/use-api-resource";
 import type { TaskOccurrence } from "@/types/api";
 
@@ -140,22 +142,10 @@ function OccurrenceRow({ occurrence }: { occurrence: TaskOccurrence }) {
 }
 
 export default function PrimaryTasksScreen() {
+  const { user } = useAuth();
   const [filter, setFilter] = useState<Filter>("all");
   // Empty string = everyone; otherwise a person's secondary user id.
   const [personId, setPersonId] = useState("");
-
-  const loader = useCallback(async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    return (
-      await listOccurrences({
-        localDate: today,
-        limit: 200,
-        assignedToUserId: personId || undefined,
-      })
-    ).data;
-  }, [personId]);
-
-  const { data, isLoading, isRefreshing, error, reload, refresh } = useApiResource(loader);
 
   const peopleLoader = useCallback(async () => {
     const response = await listConnections();
@@ -164,6 +154,26 @@ export default function PrimaryTasksScreen() {
     );
   }, []);
   const { data: connections } = useApiResource(peopleLoader);
+
+  const loader = useCallback(async () => {
+    const person = (connections || []).find(
+      (connection) => connection.secondaryUser?.id === personId,
+    );
+    const timeZone =
+      person?.secondaryUser?.timezone ||
+      user?.profile?.timezone ||
+      "Asia/Kathmandu";
+    const today = todayLocalDate(timeZone);
+    return (
+      await listOccurrences({
+        localDate: today,
+        limit: 200,
+        assignedToUserId: personId || undefined,
+      })
+    ).data;
+  }, [personId, connections, user?.profile?.timezone]);
+
+  const { data, isLoading, isRefreshing, error, reload, refresh } = useApiResource(loader);
 
   const { visible, counts } = useMemo(() => {
     const all = (data?.occurrences || []).filter((item) => item.state !== "cancelled");

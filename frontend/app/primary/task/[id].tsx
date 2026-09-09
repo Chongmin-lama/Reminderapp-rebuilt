@@ -19,6 +19,8 @@ import {
 } from "@/components/primary/primary-ui";
 import { ApiClientError } from "@/services/api/client";
 import { deleteTask, listOccurrences } from "@/services/api/tasks";
+import { useAuth } from "@/services/auth/auth-context";
+import { todayLocalDate, localDateDaysBack } from "@/utils/local-date";
 import { useApiResource } from "@/hooks/use-api-resource";
 
 /**
@@ -48,8 +50,8 @@ const STATE_LABEL: Record<
   cancelled: { label: "Cancelled", colour: "#8A9199", icon: "close-circle" },
 };
 
-function dayLabel(localDate: string) {
-  const today = new Date().toISOString().slice(0, 10);
+function dayLabel(localDate: string, timeZone: string) {
+  const today = todayLocalDate(timeZone);
   if (localDate === today) return "Today";
   return new Date(`${localDate}T00:00:00`).toLocaleDateString(undefined, {
     weekday: "short",
@@ -68,16 +70,16 @@ function localTime(value?: string) {
 
 export default function PrimaryTaskDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
 
   const loader = useCallback(async () => {
-    const today = new Date();
-    const from = new Date(today.getTime() - 13 * 86400000)
-      .toISOString()
-      .slice(0, 10);
+    const timeZone = user?.profile?.timezone || "Asia/Kathmandu";
+    const from = localDateDaysBack(timeZone, 13);
+    const to = todayLocalDate(timeZone);
 
     const response = await listOccurrences({
       fromLocalDate: from,
-      toLocalDate: today.toISOString().slice(0, 10),
+      toLocalDate: to,
       limit: 200,
     });
 
@@ -86,7 +88,7 @@ export default function PrimaryTaskDetailScreen() {
       (item) => item.taskId === id,
     );
     return forTask.sort((a, b) => b.localDate.localeCompare(a.localDate));
-  }, [id]);
+  }, [id, user?.profile?.timezone]);
 
   const { data, isLoading, error, reload } = useApiResource(loader);
   const [deleting, setDeleting] = useState(false);
@@ -216,7 +218,7 @@ export default function PrimaryTaskDetailScreen() {
                     <View className="flex-1">
                       <View className="flex-row items-center justify-between">
                         <Text className="text-sm font-semibold text-brand-text">
-                          {dayLabel(occurrence.localDate)}
+                          {dayLabel(occurrence.localDate, user?.profile?.timezone || "Asia/Kathmandu")}
                         </Text>
                         <Text
                           className="text-xs font-semibold"

@@ -11,6 +11,8 @@ import {
   useScaledType,
 } from "@/services/accessibility/accessibility-context";
 import { useApiResource } from "@/hooks/use-api-resource";
+import { useAuth } from "@/services/auth/auth-context";
+import { isTodayLocalDate } from "@/utils/local-date";
 
 /**
  * The care receiver's own history.
@@ -29,17 +31,16 @@ const MOOD_LABELS: Record<string, string> = {
   very_low: "Very low",
 };
 
-function dayLabel(localDate: string) {
+function dayLabel(localDate: string, timeZone: string) {
   const date = new Date(`${localDate}T00:00:00`);
-  const today = new Date().toISOString().slice(0, 10);
-
-  if (localDate === today) return "Today";
+  if (isTodayLocalDate(localDate, timeZone)) return "Today";
   return date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 }
 
 export default function SecondaryHistoryScreen() {
   const { theme } = useAccessibility();
   const type = useScaledType();
+  const { user } = useAuth();
 
   const loader = useCallback(async () => (await listCheckIns({ limit: 14 })).data, []);
   const { data, isLoading, isRefreshing, error, reload, refresh } = useApiResource(loader);
@@ -121,7 +122,7 @@ export default function SecondaryHistoryScreen() {
                         className="font-bold"
                         style={{ ...type(18), color: theme.colours.text }}
                       >
-                        {dayLabel(checkIn.localDate)}
+                        {dayLabel(checkIn.localDate, user?.profile?.timezone || "Asia/Kathmandu")}
                       </Text>
                       <Text style={{ ...type(15), color: theme.colours.mutedText }}>
                         {done

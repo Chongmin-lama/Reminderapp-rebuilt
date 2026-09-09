@@ -14,6 +14,7 @@ import {
 import { listConnections } from "@/services/api/care-connections";
 import { fetchCaregiverDashboard } from "@/services/api/dashboard";
 import { listOccurrences } from "@/services/api/tasks";
+import { todayLocalDate } from "@/utils/local-date";
 import { useApiResource } from "@/hooks/use-api-resource";
 
 /**
@@ -58,19 +59,25 @@ export default function PrimaryPersonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const loader = useCallback(async () => {
-    const [dashboard, connections, occurrences] = await Promise.all([
+    const [dashboard, connections] = await Promise.all([
       fetchCaregiverDashboard(),
       listConnections(),
-      listOccurrences({
-        assignedToUserId: id,
-        localDate: new Date().toISOString().slice(0, 10),
-      }).catch(() => ({ data: { occurrences: [], total: 0 } })),
     ]);
+
+    const connection =
+      connections.data.connections.find((item) => item.secondaryUser?.id === id) ||
+      null;
+    const timeZone =
+      connection?.secondaryUser?.timezone || "Asia/Kathmandu";
+
+    const occurrences = await listOccurrences({
+      assignedToUserId: id,
+      localDate: todayLocalDate(timeZone),
+    }).catch(() => ({ data: { occurrences: [], total: 0 } }));
 
     return {
       person: dashboard.data.people.find((item) => item.secondaryUser.id === id) || null,
-      connection:
-        connections.data.connections.find((item) => item.secondaryUser?.id === id) || null,
+      connection,
       occurrences: occurrences.data.occurrences,
     };
   }, [id]);

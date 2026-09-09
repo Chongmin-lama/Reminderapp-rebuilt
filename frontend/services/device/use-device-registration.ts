@@ -12,6 +12,7 @@ import { listOccurrences } from "@/services/api/tasks";
 import { fileUrl, fileAuthHeaders } from "@/services/api/files";
 import { getVoiceReminder } from "@/services/api/voice-reminders";
 import { useAuth } from "@/services/auth/auth-context";
+import { todayLocalDate } from "@/utils/local-date";
 import type { TaskOccurrence } from "@/types/api";
 
 /**
@@ -174,9 +175,9 @@ async function scheduleLocalTaskReminders(
  * for tasks created after the device registered. Idempotent: it cancels the
  * existing schedule and rebuilds it from current data.
  */
-export async function rescheduleLocalTaskReminders() {
+export async function rescheduleLocalTaskReminders(timeZone?: string) {
   if (Platform.OS === "web") return;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = timeZone ? todayLocalDate(timeZone) : new Date().toISOString().slice(0, 10);
   const response = await listOccurrences({ localDate: today });
   await scheduleLocalTaskReminders(response.data.occurrences);
 }
@@ -196,7 +197,7 @@ export async function getInstallationId(): Promise<string> {
 }
 
 export function useDeviceRegistration() {
-  const { status, role } = useAuth();
+  const { status, role, user } = useAuth();
 
   useEffect(() => {
     if (status !== "authenticated") return;
@@ -295,7 +296,9 @@ export function useDeviceRegistration() {
         });
 
         if (role === "secondary" && granted) {
-          await rescheduleLocalTaskReminders();
+          await rescheduleLocalTaskReminders(
+            user?.profile?.timezone || undefined,
+          );
         }
       } catch {
         // Registration is best-effort. Losing it costs push notifications, not

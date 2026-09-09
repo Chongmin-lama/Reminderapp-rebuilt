@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/data-states";
 import { useApiResource } from "@/hooks/use-api-resource";
 import { listCheckIns } from "@/services/api/check-ins";
 import { listConnections } from "@/services/api/care-connections";
+import { todayLocalDate, localDateDaysBack } from "@/utils/local-date";
 import {
   PrimaryCard,
   PrimaryHeader,
@@ -40,12 +41,6 @@ const RANGE_DAYS: Record<string, number> = {
   "30 days": 30,
   "3 months": 90,
 };
-
-function toLocalDateString(daysBack: number) {
-  const d = new Date();
-  d.setDate(d.getDate() - daysBack);
-  return d.toISOString().slice(0, 10);
-}
 
 function formatLocalDate(localDate: string) {
   return new Date(`${localDate}T00:00:00`).toLocaleDateString(undefined, {
@@ -108,17 +103,19 @@ export default function PrimaryCheckInHistoryScreen() {
     if (!targetId) return { checkIns: [] as CheckIn[], secondaryName: "" };
 
     const days = RANGE_DAYS[range] ?? 7;
-    const { data } = await listCheckIns({
-      secondaryUserId: targetId,
-      fromLocalDate: toLocalDateString(days),
-      toLocalDate: new Date().toISOString().slice(0, 10),
-      limit: 100,
-    });
-
     const connections = await listConnections();
     const connection = connections.data.connections.find(
       (c) => c.secondaryUser?.id === targetId,
     );
+    const timeZone =
+      connection?.secondaryUser?.timezone || "Asia/Kathmandu";
+
+    const { data } = await listCheckIns({
+      secondaryUserId: targetId,
+      fromLocalDate: localDateDaysBack(timeZone, days),
+      toLocalDate: todayLocalDate(timeZone),
+      limit: 100,
+    });
 
     return {
       checkIns: data.checkIns,

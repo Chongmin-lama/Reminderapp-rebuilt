@@ -30,6 +30,8 @@ import {
   snoozeOccurrence,
 } from "@/services/api/tasks";
 import { useApiResource } from "@/hooks/use-api-resource";
+import { useAuth } from "@/services/auth/auth-context";
+import { todayLocalDate } from "@/utils/local-date";
 import type { TaskOccurrence } from "@/types/api";
 
 /**
@@ -59,6 +61,7 @@ function createMutationId() {
 
 export default function SecondaryTaskDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
 
   const [note, setNote] = useState("");
   const [outcome, setOutcome] = useState<"completed" | "unable">("completed");
@@ -73,10 +76,10 @@ export default function SecondaryTaskDetailScreen() {
   const [isUploading, setIsUploading] = useState(false);
 
   const loader = useCallback(async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayLocalDate(user?.profile?.timezone || "Asia/Kathmandu");
     const response = await listOccurrences({ localDate: today });
     return response.data.occurrences.find((item) => item.id === id) || null;
-  }, [id]);
+  }, [id, user?.profile?.timezone]);
 
   const {
     data: occurrence,
@@ -265,7 +268,10 @@ export default function SecondaryTaskDetailScreen() {
       });
 
       setData(response.data.occurrence);
-      router.replace("/secondary/task-complete-success" as never);
+      router.replace({
+        pathname: "/secondary/task-complete-success",
+        params: { title: occurrence.title || "" },
+      } as never);
     } catch (caught) {
       setActionError(
         caught instanceof ApiClientError

@@ -19,6 +19,8 @@ import { ApiClientError } from "@/services/api/client";
 import { uploadFile } from "@/services/api/files";
 import { createTask } from "@/services/api/tasks";
 import { useApiResource } from "@/hooks/use-api-resource";
+import { useAuth } from "@/services/auth/auth-context";
+import { todayLocalDate } from "@/utils/local-date";
 import type { TaskCategory } from "@/types/api";
 
 /**
@@ -60,11 +62,8 @@ function parseTime(value: string): number | null {
   return hours * 60 + minutes;
 }
 
-function todayLocalDate() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export default function CreateTaskScreen() {
+  const { user } = useAuth();
   const loader = useCallback(async () => (await listConnections()).data, []);
   const { data, isLoading, error, reload } = useApiResource(loader);
 
@@ -100,6 +99,15 @@ export default function CreateTaskScreen() {
   const canSubmit = Boolean(
     effectiveAssignee && title.trim() && startMinute !== null && !isSubmitting,
   );
+
+  // The backend defaults to Asia/Kathmandu when no timezone is supplied, so a
+  // task set for "11:39" is stored as 11:39 Kathmandu time. With no timezone
+  // the occurrence's dueAt lands in the wrong instant and the missed-task job
+  // fires early (the 11:36-vs-11:39 email bug). Prefer the anchored person's
+  // timezone, then the caregiver's own profile zone.
+  const taskTimezone =
+    people.find((item) => item.secondaryUser?.id === effectiveAssignee)
+      ?.secondaryUser?.timezone || user?.profile?.timezone || "Asia/Kathmandu";
 
   const toggleWeekday = (day: number) => {
     setWeekdays((current) =>
@@ -144,7 +152,7 @@ export default function CreateTaskScreen() {
         voiceAssetId = asset.id;
       }
 
-      await createTask({
+const created = await createTask({
         assignedToUserId: effectiveAssignee,
         title: title.trim(),
         description: description.trim() || undefined,
@@ -152,14 +160,27 @@ export default function CreateTaskScreen() {
         priority,
         voiceAssetId,
         schedule: {
-          startLocalDate: todayLocalDate(),
+          startLocalDate: todayLocalDate(taskTimezone),
           startMinute,
           dueOffsetMinutes: Number(dueWithin) || 60,
+          timezone: taskTimezone,
           recurrence,
         },
       });
 
-      router.replace("/primary/task-created-success" as never);
+      const receiverName = people.find(
+        (item) => item.secondaryUser?.id === effectiveAssignee,
+      )?.secondaryUser?.fullName;
+
+      router.replace({
+        pathname: "/primary/task-created-success",
+        params: {
+          id: created.data.task.id,
+          title: title.trim(),
+          receiverName: receiverName || "",
+          startTime,
+        },
+      } as never);
     } catch (caught) {
       if (caught instanceof ApiClientError) {
         setSubmitError(caught.message);

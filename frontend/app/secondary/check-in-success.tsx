@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { LargeActionButton } from "@/components/secondary-ui";
 import { listCheckIns } from "@/services/api/check-ins";
+import { shiftLocalDate } from "@/utils/local-date";
 import type { CheckInMood } from "@/types/api";
 
 const MOOD_DISPLAY: Record<CheckInMood, { emoji: string; label: string }> = {
@@ -19,11 +20,11 @@ const MOOD_DISPLAY: Record<CheckInMood, { emoji: string; label: string }> = {
 function getStreak(localDates: string[]) {
   const dates = new Set(localDates);
   let streak = 0;
-  const cursor = new Date(`${localDates[0]}T00:00:00`);
+  let cursor = localDates[0];
 
-  while (dates.has(cursor.toISOString().slice(0, 10))) {
+  while (dates.has(cursor)) {
     streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
+    cursor = shiftLocalDate(cursor, -1);
   }
 
   return streak;

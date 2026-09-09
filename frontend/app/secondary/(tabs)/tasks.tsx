@@ -13,6 +13,8 @@ import { AppIcon } from "@/components/app-icon";
 import { EmptyState, ErrorState, LoadingState } from "@/components/data-states";
 import { ChoiceChip, SecondaryPageHeader } from "@/components/secondary-ui";
 import { listOccurrences } from "@/services/api/tasks";
+import { useAuth } from "@/services/auth/auth-context";
+import { todayLocalDate } from "@/utils/local-date";
 import { useApiResource } from "@/hooks/use-api-resource";
 import type { TaskOccurrence } from "@/types/api";
 
@@ -157,13 +159,14 @@ export default function SecondaryTasksScreen() {
   const [filter, setFilter] = useState<Filter>("now");
   const { snoozed } = useLocalSearchParams<{ snoozed?: string }>();
   const [now, setNow] = useState(() => Date.now());
+  const { user } = useAuth();
 
   const loader = useCallback(async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayLocalDate(user?.profile?.timezone || "Asia/Kathmandu");
     const result = (await listOccurrences({ localDate: today })).data;
     setNow(Date.now());
     return result;
-  }, []);
+  }, [user?.profile?.timezone]);
 
   const { data, isLoading, isRefreshing, error, reload, refresh } =
     useApiResource(loader);

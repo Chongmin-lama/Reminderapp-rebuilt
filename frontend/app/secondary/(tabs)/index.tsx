@@ -22,6 +22,7 @@ import {
   useScaledType,
 } from "@/services/accessibility/accessibility-context";
 import { rescheduleLocalTaskReminders } from "@/services/device/use-device-registration";
+import { useAuth } from "@/services/auth/auth-context";
 import { useApiResource } from "@/hooks/use-api-resource";
 
 /**
@@ -61,6 +62,7 @@ function localTime(value?: string) {
 export default function SecondaryHomeScreen() {
   const { theme } = useAccessibility();
   const type = useScaledType();
+  const { user } = useAuth();
 
   const loader = useCallback(async () => (await fetchSecondaryHome()).data, []);
   const { data, isLoading, isRefreshing, error, reload, refresh } =
@@ -79,7 +81,9 @@ export default function SecondaryHomeScreen() {
 
       // Re-sync the phone's reminder schedule on every visit to this screen so
       // tasks created (or completed/missed) since the last visit are reflected.
-      rescheduleLocalTaskReminders().catch(() => {});
+      rescheduleLocalTaskReminders(user?.profile?.timezone || undefined).catch(
+        () => {},
+      );
       return () => {
         cancelled = true;
       };

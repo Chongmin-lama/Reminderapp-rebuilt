@@ -6,6 +6,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/app-icon";
 import { ApiClientError } from "@/services/api/client";
 import { listOccurrences, snoozeOccurrence } from "@/services/api/tasks";
+import { useAuth } from "@/services/auth/auth-context";
+import { todayLocalDate } from "@/utils/local-date";
 import {
   useAccessibility,
   useScaledType,
@@ -34,6 +36,7 @@ export default function SecondaryReminderAlertScreen() {
   }>();
   const { theme } = useAccessibility();
   const type = useScaledType();
+  const { user } = useAuth();
 
   const taskOccurrenceId = params.taskOccurrenceId;
   const [stillScheduled, setStillScheduled] = useState<boolean>(false);
@@ -55,7 +58,7 @@ export default function SecondaryReminderAlertScreen() {
     }
     (async () => {
       try {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = todayLocalDate(user?.profile?.timezone || "Asia/Kathmandu");
         const { data } = await listOccurrences({ localDate: today });
         const match = data.occurrences.find((item) => item.id === taskOccurrenceId);
         setStillScheduled(Boolean(match && match.state === "scheduled"));

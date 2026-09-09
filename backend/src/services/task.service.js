@@ -1,6 +1,7 @@
 const Task = require("../models/task.model");
 const TaskOccurrence = require("../models/task-occurrence.model");
 const CareRelationship = require("../models/care-relationship.model");
+const MediaAsset = require("../models/media-asset.model");
 const User = require("../models/user.model");
 const Notification = require("../models/notification.model");
 const env = require("../config/env");
@@ -533,6 +534,20 @@ async function completeOccurrence(occurrenceId, input, actor, context) {
       409,
       "ALREADY_COMPLETED",
       "This task was already recorded. Refresh to see the latest status.",
+    );
+  }
+
+  // Completion photos are uploaded before the task is saved, so the asset has
+  // no relationship yet. Link it here so the caregiver (who is not the owner)
+  // can read it under their viewCompletionImages grant.
+  if (input.imageAssetId) {
+    await MediaAsset.updateOne(
+      {
+        _id: input.imageAssetId,
+        ownerUserId: updated.assignedToUserId,
+        relationshipId: { $exists: false },
+      },
+      { $set: { relationshipId: updated.relationshipId } },
     );
   }
 

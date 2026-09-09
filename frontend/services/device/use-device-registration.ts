@@ -2,11 +2,14 @@ import { useEffect } from "react";
 import * as Application from "expo-application";
 import * as Device from "expo-device";
 import Constants, { ExecutionEnvironment } from "expo-constants";
+import * as FileSystem from "expo-file-system/legacy";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
 import { registerDevice } from "@/services/api/devices";
 import { listOccurrences } from "@/services/api/tasks";
+import { fileUrl, fileAuthHeaders } from "@/services/api/files";
+import { getVoiceReminder } from "@/services/api/voice-reminders";
 import { useAuth } from "@/services/auth/auth-context";
 import type { TaskOccurrence } from "@/types/api";
 
@@ -23,9 +26,50 @@ const INSTALLATION_KEY = "carecheck.installationId";
 type NotificationsModule = typeof import("expo-notifications");
 let notificationsModule: NotificationsModule | null = null;
 
+// Keep a reference to the voice player so garbage collection does not stop it.
+let activeVoicePlayer: { play: () => void; remove: () => void } | null = null;
+
 async function loadNotifications() {
   notificationsModule ??= await import("expo-notifications");
   return notificationsModule;
+}
+
+/**
+ * Best-effort download of a task's recorded voice reminder to the cache, so a
+ * due-time notification can play it. Returns the local URI or null when the
+ * task has no voice reminder (or the download failed).
+ */
+async function cacheVoiceReminder(occurrence: TaskOccurrence): Promise<string | null> {
+  try {
+    const { data } = await getVoiceReminder(occurrence.taskId);
+    const asset = data.voiceReminder;
+    if (!asset) return null;
+
+    const localUri = `${FileSystem.cacheDirectory}voice-${occurrence.id}${asset.mimeType?.includes("mp4") ? ".m4a" : ".mp4"}`;
+    const headers = await fileAuthHeaders();
+    const result = await FileSystem.downloadAsync(fileUrl(asset.id), localUri, {
+      headers: headers as Record<string, string>,
+    });
+    if (!result?.uri || result.status >= 400) return null;
+    return result.uri;
+  } catch {
+    return null;
+  }
+}
+
+async function playVoiceReminder(fileUri: string | undefined) {
+  if (!fileUri || fileUri.startsWith("content://")) return false;
+  try {
+    const Audio = await import("expo-audio");
+    await Audio.setAudioModeAsync({ playsInSilentMode: true });
+    activeVoicePlayer?.remove();
+    const player = Audio.createAudioPlayer(fileUri);
+    player.play();
+    activeVoicePlayer = player;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function scheduleLocalSnoozeReminder({
@@ -64,6 +108,12 @@ async function scheduleLocalTaskReminders(
   for (const occurrence of occurrences) {
     if (occurrence.state !== "scheduled") continue;
 
+    const voicePath = await cacheVoiceReminder(occurrence);
+    const reminderData = {
+      taskOccurrenceId: occurrence.id,
+      ...(voicePath ? { voicePath } : {}),
+    };
+
     const reminders = [
       {
         date: new Date(occurrence.snoozedUntil || occurrence.scheduledStartAt),
@@ -84,7 +134,7 @@ async function scheduleLocalTaskReminders(
           title: occurrence.title || "Careminder reminder",
           body: reminder.body,
           sound: "default",
-          data: { taskOccurrenceId: occurrence.id },
+          data: reminderData,
         },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -122,16 +172,20 @@ export function useDeviceRegistration() {
       try {
         const runningInExpoGo =
           Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
-        if (runningInExpoGo) return;
-
         const Notifications = await loadNotifications();
+
         Notifications.setNotificationHandler({
-          handleNotification: async () => ({
-            shouldShowBanner: true,
-            shouldShowList: true,
-            shouldPlaySound: true,
-            shouldSetBadge: true,
-          }),
+          handleNotification: async (notification) => {
+            const data = notification.request.content.data as Record<string, unknown> | undefined;
+            const voicePath = typeof data?.voicePath === "string" ? data.voicePath : undefined;
+            const playingVoice = await playVoiceReminder(voicePath);
+            return {
+              shouldShowBanner: true,
+              shouldShowList: true,
+              shouldPlaySound: !playingVoice,
+              shouldSetBadge: true,
+            };
+          },
         });
 
         if (Platform.OS === "android") {

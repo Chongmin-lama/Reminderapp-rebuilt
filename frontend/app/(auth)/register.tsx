@@ -94,7 +94,17 @@ function Field({
           >
             <AppIcon name="eye-outline" size={22} color="#123F4A" />
           </Pressable>
-        ) : null}
+        ) : (
+          onToggleSecureTextEntry && (
+            <Pressable
+              accessibilityLabel="hide password"
+              hitSlop={10}
+              onPress={onToggleSecureTextEntry}
+            >
+              <AppIcon name="eye-off-outline" size={22} color="#123F4A" />
+            </Pressable>
+          )
+        )}
       </View>
       {errorText ? (
         <Text className="mt-2 text-sm font-semibold text-brand-error">

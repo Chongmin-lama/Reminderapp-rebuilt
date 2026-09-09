@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -55,10 +55,12 @@ const KIND_ICON: Record<string, { name: string; bg: string; color: string }> = {
 export default function SecondaryNotificationsScreen() {
   const { theme } = useAccessibility();
   const type = useScaledType();
+  const [showUnreadOnly, setShowUnreadOnly] = useState(false);
 
   const loader = useCallback(
-    async () => (await listNotifications({ limit: 50 })).data,
-    [],
+    async () =>
+      (await listNotifications({ unreadOnly: showUnreadOnly, limit: 50 })).data,
+    [showUnreadOnly],
   );
   const { data, isLoading, isRefreshing, error, reload, refresh, setData } =
     useApiResource(loader);
@@ -124,8 +126,6 @@ export default function SecondaryNotificationsScreen() {
     }
   };
 
-  const unreadCount = data?.unreadCount ?? 0;
-
   return (
     <SafeAreaView
       className="flex-1"
@@ -163,33 +163,48 @@ export default function SecondaryNotificationsScreen() {
           />
         ) : (
           <>
-            {/* Mark all read when there are unread messages */}
-            {unreadCount > 0 ? (
+            {/* Same action row as the caregiver's inbox: unread filter on the
+                left, "Mark all read" and "Clear all" on the right. */}
+            <View className="mb-4 flex-row items-center gap-2">
               <Pressable
                 accessibilityRole="button"
-                onPress={clearAll}
-                className="flex-row items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-3 active:opacity-70"
+                onPress={() => setShowUnreadOnly((current) => !current)}
+                className={`min-h-10 justify-center rounded-full px-4 active:opacity-70 ${
+                  showUnreadOnly ? "bg-brand-navy" : "border border-slate-300 bg-white"
+                }`}
                 style={{ minHeight: theme.minTouchTarget }}
               >
-                <AppIcon name="checkmark-done" size={20} color={theme.colours.accent} />
-                <Text style={{ ...type(15), color: theme.colours.accent, fontWeight: "600" }}>
-                  Mark all read ({unreadCount})
+                <Text
+                  className={`text-sm font-semibold ${
+                    showUnreadOnly ? "text-white" : "text-brand-text"
+                  }`}
+                >
+                  Unread only
                 </Text>
               </Pressable>
-            ) : null}
 
-            {/* True delete-all with confirmation */}
-            <Pressable
-              accessibilityRole="button"
-              onPress={deleteAll}
-              className="flex-row items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-3 active:opacity-70"
-              style={{ minHeight: theme.minTouchTarget }}
-            >
-              <AppIcon name="trash-outline" size={20} color="#B4423A" />
-              <Text style={{ ...type(15), color: "#B4423A", fontWeight: "600" }}>
-                Clear all messages
-              </Text>
-            </Pressable>
+              <View className="flex-1" />
+
+              {data.unreadCount > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={clearAll}
+                  className="min-h-10 justify-center px-2 active:opacity-70"
+                >
+                  <Text className="text-sm font-semibold text-brand-navy">Mark all read</Text>
+                </Pressable>
+              ) : null}
+
+              {data.notifications.length > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={deleteAll}
+                  className="min-h-10 justify-center px-2 active:opacity-70"
+                >
+                  <Text className="text-sm font-semibold text-brand-error">Clear all</Text>
+                </Pressable>
+              ) : null}
+            </View>
 
             {data.notifications.map((notification) => {
               const unread = !notification.readAt;

@@ -7,11 +7,34 @@ function requestContext(req) {
   return { requestId: req.id, ip: req.ip };
 }
 
+/**
+ * Accepts either a `data:<mime>;base64,....` data URI or a raw base64 string in
+ * `req.body.data`. Returns the decoded bytes and the MIME type (± declared
+ * fallback). The magic-byte check in media.service is the real authority on the
+ * content type; the sniffed MIME header is only a hint for it.
+ */
+function decodeBase64File(body) {
+  const raw = typeof body?.data === "string" ? body.data.trim() : "";
+  if (!raw) return { buffer: null, declaredMimeType: undefined };
+
+  const dataUriMatch = raw.match(/^data:([^;,]+);base64,/);
+  const base64 = dataUriMatch ? raw.slice(dataUriMatch[0].length) : raw;
+  const declaredMimeType = dataUriMatch ? dataUriMatch[1] : body?.mimeType;
+  return { buffer: Buffer.from(base64, "base64"), declaredMimeType };
+}
+
 async function uploadFile(req, res) {
-  if (!req.file) {
-    throw new ApiError(400, "INVALID_UPLOAD", "Attach a file to upload.", {
-      file: "Attach a file.",
-    });
+  let fileBytes;
+  if (req.file) {
+    fileBytes = { buffer: req.file.buffer, declaredMimeType: req.file.mimetype };
+  } else {
+    const decoded = decodeBase64File(req.body);
+    if (!decoded.buffer?.length) {
+      throw new ApiError(400, "INVALID_UPLOAD", "Attach a file to upload.", {
+        file: "Attach a file.",
+      });
+    }
+    fileBytes = decoded;
   }
 
   const errors = {};
@@ -34,8 +57,8 @@ async function uploadFile(req, res) {
 
   const result = await mediaService.uploadFile(
     {
-      buffer: req.file.buffer,
-      declaredMimeType: req.file.mimetype,
+      buffer: fileBytes.buffer,
+      declaredMimeType: fileBytes.declaredMimeType,
       purpose: req.body?.purpose,
       relationshipId,
       durationSeconds,

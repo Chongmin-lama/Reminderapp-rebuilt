@@ -52,6 +52,10 @@ app.use((req, res, next) => {
   return next();
 });
 
+// Uploads carry base64 bodies that can exceed the shared JSON limit, so the
+// file router (with its own parser) is mounted before the global one.
+app.use("/api/v1/files", fileRoutes);
+
 app.use(express.json({ limit: "100kb", strict: true }));
 
 app.get("/health", (req, res) => {
@@ -70,7 +74,6 @@ app.use("/api/v1/care-connections", careConnectionRoutes);
 app.use("/api/v1/tasks", taskRoutes);
 app.use("/api/v1/check-ins", checkInRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
-app.use("/api/v1/files", fileRoutes);
 app.use("/api/v1/dashboard", dashboardRoutes);
 app.use("/api/v1/reports", reportRoutes);
 app.use("/api/v1/devices", deviceRoutes);

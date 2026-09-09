@@ -1,3 +1,4 @@
+import * as FileSystem from "expo-file-system/legacy";
 import { apiBaseUrl, ApiClientError } from "./client";
 import { getAccessToken } from "@/services/auth/session-storage";
 import type { MediaAsset, UploadPurpose } from "@/types/api";
@@ -5,10 +6,10 @@ import type { MediaAsset, UploadPurpose } from "@/types/api";
 /**
  * File upload.
  *
- * Uses FormData rather than requestJson because the body is multipart, not
- * JSON. The bearer token is attached the same way, and the content-type header
- * is deliberately NOT set: fetch must generate it so the multipart boundary is
- * correct.
+ * The file is read as base64 and posted as JSON in `data` (a data URI). This
+ * deliberately avoids React Native's native multipart/FormData path, which can
+ * fail mid-upload on some devices, and the backend accepts both this JSON shape
+ * and the multipart form.
  */
 export async function uploadFile({
   uri,
@@ -25,47 +26,58 @@ export async function uploadFile({
   relationshipId?: string;
   durationSeconds?: number;
 }): Promise<MediaAsset> {
-  const form = new FormData();
+  const base64 = await FileSystem.readAsStringAsync(uri, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
 
-  // React Native's FormData accepts this shape for a local file URI.
-  form.append("file", { uri, name: fileName, type: mimeType } as unknown as Blob);
-  form.append("purpose", purpose);
-  if (relationshipId) form.append("relationshipId", relationshipId);
-  if (durationSeconds !== undefined) {
-    form.append("durationSeconds", String(Math.round(durationSeconds)));
-  }
+  const payload: Record<string, unknown> = {
+    data: `data:${mimeType};base64,${base64}`,
+    purpose,
+    mimeType,
+  };
+  if (fileName) payload.fileName = fileName;
+  if (relationshipId) payload.relationshipId = relationshipId;
+  if (durationSeconds !== undefined) payload.durationSeconds = Math.round(durationSeconds);
 
   const token = await getAccessToken();
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60_000);
+  const timeout = setTimeout(() => controller.abort(), 90_000);
 
   try {
     const response = await fetch(`${apiBaseUrl}/api/v1/files`, {
       method: "POST",
       signal: controller.signal,
       headers: {
+        "content-type": "application/json",
         accept: "application/json",
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
-      body: form,
+      body: JSON.stringify(payload),
     });
 
     const text = await response.text();
-    const payload = text ? JSON.parse(text) : undefined;
+    const parsed = text ? JSON.parse(text) : undefined;
+    const errorBody = parsed?.error;
 
     if (!response.ok) {
       throw new ApiClientError({
         status: response.status,
-        code: payload?.error?.code || "UPLOAD_FAILED",
-        message: payload?.error?.message || "The file could not be uploaded.",
-        fieldErrors: payload?.error?.fieldErrors,
+        code: errorBody?.code || "UPLOAD_FAILED",
+        message: errorBody?.message || "The file could not be uploaded.",
+        fieldErrors: errorBody?.fieldErrors,
       });
     }
 
-    return payload.data.asset as MediaAsset;
+    return parsed.data.asset as MediaAsset;
   } catch (error) {
     if (error instanceof ApiClientError) throw error;
+    if (error instanceof SyntaxError) {
+      throw new ApiClientError({
+        code: "UPLOAD_FAILED",
+        message: "The server did not accept the file. Please try again.",
+      });
+    }
     if (error instanceof Error && error.name === "AbortError") {
       throw new ApiClientError({
         code: "REQUEST_TIMEOUT",

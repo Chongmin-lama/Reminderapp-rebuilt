@@ -314,6 +314,18 @@ async function markAllRead(recipientUserId) {
   return { updated: result.modifiedCount };
 }
 
+async function getUnreadCount(recipientUserId) {
+  return Notification.countDocuments({
+    recipientUserId,
+    readAt: { $exists: false },
+  });
+}
+
+async function clearAll(recipientUserId) {
+  const result = await Notification.deleteMany({ recipientUserId });
+  return { deleted: result.deletedCount || 0 };
+}
+
 /**
  * Sends a short supportive message from a caregiver to their care receiver.
  *
@@ -385,6 +397,8 @@ module.exports = {
   listForRecipient,
   markRead,
   markAllRead,
+  getUnreadCount,
+  clearAll,
   sendSupportMessage,
   resolveDelivery,
   isWithinQuietHours,

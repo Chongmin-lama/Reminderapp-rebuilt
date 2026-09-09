@@ -24,6 +24,18 @@ export async function markAllNotificationsRead() {
   });
 }
 
+export async function getUnreadCount() {
+  return requestJson<{ data: { unreadCount: number } }>("/api/v1/notifications/unread-count", {
+    method: "GET",
+  });
+}
+
+export async function clearAllNotifications() {
+  return requestJson<{ data: { deleted: number } }>("/api/v1/notifications", {
+    method: "DELETE",
+  });
+}
+
 export async function sendSupportMessage(input: {
   message: string;
   secondaryUserId?: string;

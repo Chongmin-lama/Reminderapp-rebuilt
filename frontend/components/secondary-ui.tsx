@@ -30,6 +30,7 @@ export function SecondaryPageHeader({
   showBack = false,
   actionIcon,
   onAction,
+  actionBadge = 0,
 }: {
   eyebrow: string;
   title: string;
@@ -37,6 +38,8 @@ export function SecondaryPageHeader({
   showBack?: boolean;
   actionIcon?: IconName;
   onAction?: () => void;
+  /** Unread count shown as a red dot on the action button. */
+  actionBadge?: number;
 }) {
   const { theme } = useAccessibility();
   const type = useScaledType();
@@ -67,6 +70,16 @@ export function SecondaryPageHeader({
             className="h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white shadow-sm active:opacity-70"
           >
             <AppIcon name={actionIcon} size={24} color={palette.navy} />
+            {actionBadge > 0 ? (
+              <View
+                className="absolute -right-1.5 -top-1.5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-brand-error px-1"
+                style={{ minHeight: 20 }}
+              >
+                <Text className="text-[11px] font-bold leading-4 text-white">
+                  {actionBadge > 99 ? "99+" : String(actionBadge)}
+                </Text>
+              </View>
+            ) : null}
           </Pressable>
         ) : null}
       </View>

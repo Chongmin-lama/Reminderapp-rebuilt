@@ -1,5 +1,5 @@
-import { router } from "expo-router";
-import { useCallback } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   Pressable,
   RefreshControl,
@@ -16,6 +16,7 @@ import {
   SecondaryPageHeader,
 } from "@/components/secondary-ui";
 import { fetchSecondaryHome } from "@/services/api/dashboard";
+import { getUnreadCount } from "@/services/api/notifications";
 import {
   useAccessibility,
   useScaledType,
@@ -64,6 +65,22 @@ export default function SecondaryHomeScreen() {
   const { data, isLoading, isRefreshing, error, reload, refresh } =
     useApiResource(loader);
 
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      getUnreadCount()
+        .then((response) => {
+          if (!cancelled) setUnreadCount(response.data.unreadCount);
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
+
   const firstName = data?.fullName?.split(" ")[0] || "there";
   const tasks = data?.tasks;
   const checkIn = data?.checkIn;
@@ -96,6 +113,7 @@ export default function SecondaryHomeScreen() {
               : undefined
           }
           actionIcon="notifications-outline"
+          actionBadge={unreadCount}
           onAction={() => router.push("/secondary/notifications" as never)}
         />
 

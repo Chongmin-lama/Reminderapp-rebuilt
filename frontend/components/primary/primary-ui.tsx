@@ -45,12 +45,14 @@ export function PrimaryScreen({ children }: PropsWithChildren) {
   );
 }
 
-export function PrimaryHeader({ eyebrow, title, subtitle, actionIcon, onAction, showBack = false }: {
+export function PrimaryHeader({ eyebrow, title, subtitle, actionIcon, onAction, actionBadge = 0, showBack = false }: {
   eyebrow: string;
   title: string;
   subtitle?: string;
   actionIcon?: PrimaryIconName;
   onAction?: () => void;
+  /** Unread count shown as a red dot on the action button. */
+  actionBadge?: number;
   showBack?: boolean;
 }) {
   return (
@@ -71,6 +73,16 @@ export function PrimaryHeader({ eyebrow, title, subtitle, actionIcon, onAction, 
         {actionIcon ? (
           <Pressable onPress={onAction} className="h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white shadow-sm">
             <AppIcon name={actionIcon} size={23} color={primaryColors.navy} />
+            {actionBadge > 0 ? (
+              <View
+                className="absolute -right-1.5 -top-1.5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-brand-error px-1"
+                style={{ minHeight: 20 }}
+              >
+                <Text className="text-[11px] font-bold leading-4 text-white">
+                  {actionBadge > 99 ? "99+" : String(actionBadge)}
+                </Text>
+              </View>
+            ) : null}
           </Pressable>
         ) : null}
       </View>

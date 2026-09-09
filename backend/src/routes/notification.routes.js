@@ -9,7 +9,9 @@ const router = express.Router();
 router.use(requireAuth, requirePasswordChanged);
 
 router.get("/", controller.listNotifications);
+router.get("/unread-count", controller.unreadCount);
 router.post("/read-all", controller.markAllRead);
+router.delete("/", controller.clearAll);
 router.post("/:notificationId/read", controller.markRead);
 router.post("/support-message", controller.sendSupportMessage);
 

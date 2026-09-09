@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useCallback } from "react";
 import {
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,6 +19,7 @@ import {
   useScaledType,
 } from "@/services/accessibility/accessibility-context";
 import {
+  clearAllNotifications,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -76,6 +78,28 @@ export default function SecondaryNotificationsScreen() {
   const clearAll = async () => {
     await markAllNotificationsRead();
     await reload();
+  };
+
+  const deleteAll = () => {
+    Alert.alert(
+      "Clear all notifications?",
+      "Every message here will be removed. This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear all",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await clearAllNotifications();
+              await reload();
+            } catch {
+              await reload();
+            }
+          },
+        },
+      ],
+    );
   };
 
   const handleOpen = (notification: AppNotification) => {
@@ -139,7 +163,7 @@ export default function SecondaryNotificationsScreen() {
           />
         ) : (
           <>
-            {/* Clear all button when there are unread messages */}
+            {/* Mark all read when there are unread messages */}
             {unreadCount > 0 ? (
               <Pressable
                 accessibilityRole="button"
@@ -149,10 +173,23 @@ export default function SecondaryNotificationsScreen() {
               >
                 <AppIcon name="checkmark-done" size={20} color={theme.colours.accent} />
                 <Text style={{ ...type(15), color: theme.colours.accent, fontWeight: "600" }}>
-                  Clear all ({unreadCount})
+                  Mark all read ({unreadCount})
                 </Text>
               </Pressable>
             ) : null}
+
+            {/* True delete-all with confirmation */}
+            <Pressable
+              accessibilityRole="button"
+              onPress={deleteAll}
+              className="flex-row items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-3 active:opacity-70"
+              style={{ minHeight: theme.minTouchTarget }}
+            >
+              <AppIcon name="trash-outline" size={20} color="#B4423A" />
+              <Text style={{ ...type(15), color: "#B4423A", fontWeight: "600" }}>
+                Clear all messages
+              </Text>
+            </Pressable>
 
             {data.notifications.map((notification) => {
               const unread = !notification.readAt;

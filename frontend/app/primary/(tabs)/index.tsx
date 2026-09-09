@@ -1,5 +1,5 @@
-import { router } from "expo-router";
-import { useCallback } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -12,6 +12,7 @@ import {
   primaryColors,
 } from "@/components/primary/primary-ui";
 import { fetchCaregiverDashboard } from "@/services/api/dashboard";
+import { getUnreadCount } from "@/services/api/notifications";
 import { useAuth } from "@/services/auth/auth-context";
 import { useApiResource } from "@/hooks/use-api-resource";
 import type { PersonSummary } from "@/types/api";
@@ -174,6 +175,24 @@ export default function PrimaryHomeScreen() {
   const loader = useCallback(async () => (await fetchCaregiverDashboard()).data, []);
   const { data, isLoading, isRefreshing, error, reload, refresh } = useApiResource(loader);
 
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // The bell badge refreshes every time this screen regains focus, so reading
+  // or clearing notifications updates the home dot immediately.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      getUnreadCount()
+        .then((response) => {
+          if (!cancelled) setUnreadCount(response.data.unreadCount);
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
+
   const firstName = user?.profile.fullName?.split(" ")[0] || "there";
 
   const body = () => {
@@ -270,6 +289,7 @@ export default function PrimaryHomeScreen() {
               : "Set up your care network to get started."
           }
           actionIcon="notifications-outline"
+          actionBadge={unreadCount}
           onAction={() => router.push("/primary/notifications" as never)}
         />
 

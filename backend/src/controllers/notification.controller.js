@@ -32,6 +32,16 @@ async function markAllRead(req, res) {
   res.json({ data: result });
 }
 
+async function unreadCount(req, res) {
+  const unreadCount = await service.getUnreadCount(req.auth.userId);
+  res.json({ data: { unreadCount } });
+}
+
+async function clearAll(req, res) {
+  const result = await service.clearAll(req.auth.userId);
+  res.json({ data: result });
+}
+
 async function sendSupportMessage(req, res) {
   const body = req.body;
   if (!body || typeof body.message !== "string" || !body.message.trim()) {
@@ -60,4 +70,4 @@ async function sendSupportMessage(req, res) {
   res.status(201).json({ data: result });
 }
 
-module.exports = { listNotifications, markRead, markAllRead, sendSupportMessage };
+module.exports = { listNotifications, markRead, markAllRead, unreadCount, clearAll, sendSupportMessage };

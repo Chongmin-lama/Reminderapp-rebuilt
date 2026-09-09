@@ -1,12 +1,13 @@
 import { router } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/app-icon";
 import { EmptyState, ErrorState, LoadingState } from "@/components/data-states";
 import { PrimaryHeader, type PrimaryIconName } from "@/components/primary/primary-ui";
 import {
+  clearAllNotifications,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -172,6 +173,28 @@ export default function PrimaryNotificationsScreen() {
     }
   };
 
+  const handleClearAll = () => {
+    Alert.alert(
+      "Clear all notifications?",
+      "Every notification in this inbox will be removed. This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear all",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await clearAllNotifications();
+              await reload();
+            } catch {
+              await reload();
+            }
+          },
+        },
+      ],
+    );
+  };
+
   return (
     <SafeAreaView className="flex-1 bg-brand-background" edges={["top", "left", "right"]}>
       <ScrollView
@@ -226,6 +249,16 @@ export default function PrimaryNotificationsScreen() {
                   className="min-h-10 justify-center px-2 active:opacity-70"
                 >
                   <Text className="text-sm font-semibold text-brand-navy">Mark all read</Text>
+                </Pressable>
+              ) : null}
+
+              {data.notifications.length > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={handleClearAll}
+                  className="min-h-10 justify-center px-2 active:opacity-70"
+                >
+                  <Text className="text-sm font-semibold text-brand-error">Clear all</Text>
                 </Pressable>
               ) : null}
             </View>

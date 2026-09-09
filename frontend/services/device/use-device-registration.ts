@@ -109,7 +109,6 @@ export async function scheduleLocalSnoozeReminder({
     content: {
       title: title || "Careminder reminder",
       body: "Your snoozed reminder is due now.",
-      sound: "default",
       data: { taskOccurrenceId: occurrenceId, snoozed: true },
     },
     trigger: {
@@ -155,7 +154,6 @@ async function scheduleLocalTaskReminders(
         content: {
           title: occurrence.title || "Careminder reminder",
           body: reminder.body,
-          sound: "default",
           data: reminderData,
         },
         trigger: {
@@ -260,7 +258,6 @@ export function useDeviceRegistration() {
             name: "Careminder reminders",
             importance: Notifications.AndroidImportance.HIGH,
             vibrationPattern: [0, 250, 250, 250],
-            sound: "default",
           });
         }
 

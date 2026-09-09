@@ -1,6 +1,12 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/app-icon";
@@ -11,7 +17,8 @@ import {
   PrimaryCard,
   PrimaryHeader,
 } from "@/components/primary/primary-ui";
-import { listOccurrences } from "@/services/api/tasks";
+import { ApiClientError } from "@/services/api/client";
+import { deleteTask, listOccurrences } from "@/services/api/tasks";
 import { useApiResource } from "@/hooks/use-api-resource";
 
 /**
@@ -82,6 +89,8 @@ export default function PrimaryTaskDetailScreen() {
   }, [id]);
 
   const { data, isLoading, error, reload } = useApiResource(loader);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const title = data?.[0]?.title;
   const completed = (data || []).filter(
@@ -91,6 +100,39 @@ export default function PrimaryTaskDetailScreen() {
   const resolved = (data || []).filter((item) =>
     ["completed", "unable", "missed"].includes(item.state),
   ).length;
+
+  const confirmDelete = () => {
+    if (deleting) return;
+    Alert.alert(
+      "Delete this task?",
+      "This stops all future reminders. If any completion has been recorded, the task is archived and its history is kept for reports.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete task",
+          style: "destructive",
+          onPress: () => void remove(),
+        },
+      ],
+    );
+  };
+
+  const remove = async () => {
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await deleteTask(id);
+      if (router.canGoBack()) router.back();
+      else router.replace("/primary/(tabs)/tasks" as never);
+    } catch (caught) {
+      setDeleteError(
+        caught instanceof ApiClientError
+          ? caught.message
+          : "The task could not be deleted.",
+      );
+      setDeleting(false);
+    }
+  };
 
   return (
     <SafeAreaView
@@ -240,6 +282,25 @@ export default function PrimaryTaskDetailScreen() {
                 )
               }
             />
+
+            {deleteError ? (
+              <Text className="rounded-xl bg-red-50 p-3 font-semibold text-brand-error">
+                {deleteError}
+              </Text>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Delete task"
+              disabled={deleting}
+              onPress={confirmDelete}
+              className="flex-row items-center justify-center gap-2"
+              style={{ minHeight: 44 }}
+            >
+              <AppIcon name="trash-outline" size={18} color="#B4423A" />
+              <Text className="text-base font-semibold text-[#B4423A]">
+                {deleting ? "Deleting…" : "Delete task"}
+              </Text>
+            </Pressable>
           </>
         )}
       </ScrollView>

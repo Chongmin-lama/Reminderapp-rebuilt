@@ -785,11 +785,91 @@ async function updateTaskState(taskId, state, actor, context) {
   return { task: toTaskView(task) };
 }
 
+/**
+ * Deletes a task the caregiver no longer wants.
+ *
+ * Past records are evidence for the report screens, so a task that has any
+ * completed ("completed" or "unable") occurrence cannot be destroyed without
+ * falsifying history. Such a task is archived instead: it stops recurring, its
+ * future instances are cancelled, and the records remain. A task with no
+ * completed history — a mistake, or something never used — is removed outright,
+ * along with its instances and any attached voice recording.
+ */
+async function deleteTask(taskId, actor, context) {
+  const task = await Task.findById(taskId);
+  if (!task) accessControl.denyAsNotFound();
+
+  await accessControl.requireRelationshipWithSecondary(
+    task.assignedToUserId,
+    actor,
+    { permission: "manageTasks" },
+  );
+
+  const hasHistory = await TaskOccurrence.exists({
+    taskId: task._id,
+    state: { $in: ["completed", "unable"] },
+  });
+
+  if (hasHistory) {
+    task.state = "archived";
+    task.archivedAt = new Date();
+    await task.save();
+    await TaskOccurrence.updateMany(
+      {
+        taskId: task._id,
+        state: "scheduled",
+        scheduledStartAt: { $gt: new Date() },
+      },
+      { $set: { state: "cancelled" } },
+    );
+
+    await auditService.record({
+      actorUserId: actor.userId,
+      actorRole: actor.role,
+      action: "task.delete.archived",
+      targetType: "task",
+      targetId: task._id,
+      result: "success",
+      requestId: context.requestId,
+      ip: context.ip,
+      metadata: { preservedHistory: true },
+    });
+
+    return { taskId: String(task._id), deleted: false, archived: true };
+  }
+
+  const voiceAssetId = task.reminderPolicy?.presentation?.voiceAssetId;
+  if (voiceAssetId) {
+    await mediaService.deleteFile(voiceAssetId, actor, context).catch(() => {});
+  }
+
+  const removedOccurrences = await TaskOccurrence.deleteMany({ taskId: task._id });
+  await Task.deleteOne({ _id: task._id });
+
+  await auditService.record({
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "task.delete",
+    targetType: "task",
+    targetId: taskId,
+    result: "success",
+    requestId: context.requestId,
+    ip: context.ip,
+    metadata: {
+      removedOccurrences: removedOccurrences.deletedCount || 0,
+      removedVoice: Boolean(voiceAssetId),
+    },
+  });
+
+  return { taskId: String(task._id), deleted: true, archived: false };
+}
+
 module.exports = {
   createTask,
   listTasks,
   getTask,
   updateTask,
+  deleteTask,
   listOccurrences,
   completeOccurrence,
   snoozeOccurrence,

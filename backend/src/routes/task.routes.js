@@ -16,6 +16,7 @@ router.use(requireAuth, requirePasswordChanged);
 router.post("/", requireRole("primary"), controller.createTask);
 router.get("/", controller.listTasks);
 router.patch("/:taskId", requireRole("primary"), controller.updateTask);
+router.delete("/:taskId", requireRole("primary"), controller.deleteTask);
 router.patch(
   "/:taskId/state",
   requireRole("primary"),

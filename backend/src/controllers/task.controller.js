@@ -86,10 +86,20 @@ async function updateTaskState(req, res) {
   res.json({ data: result });
 }
 
+async function deleteTask(req, res) {
+  const result = await service.deleteTask(
+    req.params.taskId,
+    req.auth,
+    requestContext(req),
+  );
+  res.json({ data: result });
+}
+
 module.exports = {
   createTask,
   getTask,
   updateTask,
+  deleteTask,
   listTasks,
   listOccurrences,
   completeOccurrence,

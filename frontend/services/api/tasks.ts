@@ -52,6 +52,13 @@ export async function updateTask(taskId: string, input: CreateTaskInput) {
   );
 }
 
+export async function deleteTask(taskId: string) {
+  return requestJson<{ data: { taskId: string; deleted: boolean; archived: boolean } }>(
+    `/api/v1/tasks/${taskId}`,
+    { method: "DELETE" },
+  );
+}
+
 export async function completeOccurrence(occurrenceId: string, input: CompleteOccurrenceInput) {
   return requestJson<CompleteOccurrenceResponse>(
     `/api/v1/tasks/occurrences/${occurrenceId}/complete`,

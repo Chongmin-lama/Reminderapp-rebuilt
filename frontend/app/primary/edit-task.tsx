@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AppIcon } from "@/components/app-icon";
 import { ErrorState, LoadingState } from "@/components/data-states";
 import { TimeWheelField } from "@/components/time-wheel-field";
 import {
@@ -16,7 +17,7 @@ import VoiceRecorderInline, {
 import { ChoiceChip } from "@/components/secondary-ui";
 import { ApiClientError } from "@/services/api/client";
 import { uploadFile } from "@/services/api/files";
-import { getTask, updateTask } from "@/services/api/tasks";
+import { getTask, updateTask, deleteTask } from "@/services/api/tasks";
 import { useApiResource } from "@/hooks/use-api-resource";
 import type { TaskCategory } from "@/types/api";
 
@@ -65,6 +66,8 @@ export default function EditTaskScreen() {
   const [removedExisting, setRemovedExisting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
     if (!task) return;
@@ -146,6 +149,44 @@ export default function EditTaskScreen() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const confirmDelete = () => {
+    if (!task || deleting) return;
+    Alert.alert(
+      "Delete this task?",
+      "This stops all future reminders. If any completion has been recorded, the task is archived and its history is kept for reports.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete task",
+          style: "destructive",
+          onPress: () => void remove(),
+        },
+      ],
+    );
+  };
+
+  const remove = async () => {
+    if (!task) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await deleteTask(task.id);
+      goHome();
+    } catch (caught) {
+      setDeleteError(
+        caught instanceof ApiClientError
+          ? caught.message
+          : "The task could not be deleted.",
+      );
+      setDeleting(false);
+    }
+  };
+
+  const goHome = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/primary/(tabs)/tasks" as never);
   };
 
   return (
@@ -291,6 +332,24 @@ export default function EditTaskScreen() {
               disabled={!title.trim() || saving}
               busy={saving}
             />
+            {deleteError ? (
+              <Text className="mt-3 rounded-xl bg-red-50 p-3 font-semibold text-brand-error">
+                {deleteError}
+              </Text>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Delete task"
+              disabled={deleting}
+              onPress={confirmDelete}
+              className="mt-2 flex-row items-center justify-center gap-2"
+              style={{ minHeight: 44 }}
+            >
+              <AppIcon name="trash-outline" size={18} color="#B4423A" />
+              <Text className="text-base font-semibold text-[#B4423A]">
+                {deleting ? "Deleting…" : "Delete task"}
+              </Text>
+            </Pressable>
           </>
         ) : null}
       </ScrollView>

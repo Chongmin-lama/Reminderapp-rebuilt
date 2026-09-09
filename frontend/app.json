@@ -54,11 +54,7 @@
       "reactCompiler": true
     },
     "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "37b410e6-b58c-4346-8251-0015ed91fa7c"
-      }
-    },
-    "owner": "dummy12324"
+      "router": {}
+    }
   }
 }

@@ -1,5 +1,5 @@
 import { AppIcon } from "@/components/app-icon";
-import Logo from '../../assets/images/logo.svg';
+import { Image } from "expo-image";
 import { ApiClientError } from "@/services/api/client";
 import { homeRouteForRole, useAuth } from "@/services/auth/auth-context";
 import { router, useLocalSearchParams } from "expo-router";
@@ -80,8 +80,13 @@ export default function LoginScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View className="mb-8 items-center">
-            <View className="h-20 w-20 items-center justify-center rounded-2xl bg-brand-navy shadow-sm">
-             <Logo width={36} height={36} fill="#FFFFFF" />
+            <View className="h-20 w-20 items-center justify-center rounded-2xl shadow-sm">
+              <Image
+                source={require("../../assets/images/logo.jpg")}
+                style={{ width: 70, height: 70, borderRadius: 12 }}
+                contentFit="contain"
+                accessibilityLabel="Careminder logo"
+              />
             </View>
             <Text className="mt-6 text-center text-3xl font-semibold text-brand-text">
               Log in to Careminder

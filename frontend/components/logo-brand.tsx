@@ -1,8 +1,8 @@
 /**
  * LogoBrand — renders the Careminder logo + wordmark.
  *
- * The SVG is loaded via expo-image which handles SVG natively on both
- * Android and iOS without a transformer.
+ * Uses the rasterized logo.jpg via expo-image, which handles JPG reliably
+ * on both Android and iOS.
  *
  * Usage:
  *   <LogoBrand size={72} />           — logo only
@@ -24,7 +24,7 @@ export function LogoBrand({ size = 64, showName = false, nameColor = "#293681" }
   return (
     <View className="items-center">
       <Image
-        source={require("@/assets/images/logo.svg")}
+        source={require("../assets/images/logo.jpg")}
         style={{ width: size, height: size, borderRadius: size * 0.2 }}
         contentFit="contain"
         accessibilityLabel="Careminder logo"

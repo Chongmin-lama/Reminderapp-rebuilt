@@ -9,6 +9,7 @@ const ApiError = require("../utils/api-error");
 const auditService = require("./audit.service");
 const accessControl = require("./access-control.service");
 const recurrence = require("./recurrence.service");
+const mediaService = require("./media.service");
 const { sendEmail } = require("./transports/email.transport");
 
 /**
@@ -106,6 +107,101 @@ function toOccurrenceView(
 }
 
 /**
+ * Links an uploaded voice recording to a task during create/update.
+ *
+ * `input.voiceAssetId` semantics:
+ *   - undefined → leave the existing recording untouched,
+ *   - null     → remove the current recording entirely,
+ *   - an id    → attach that recording, replacing any previous one.
+ *
+ * The asset must be ready, must be a voice reminder, and must belong to the
+ * caller. It is linked to the task's relationship so the care receiver can
+ * read it back. Replacing or clearing deletes the superseded file.
+ */
+async function applyVoiceReminder(task, input, actor, context) {
+  if (input.voiceAssetId === undefined) return;
+
+  task.reminderPolicy = task.reminderPolicy || defaultReminderPolicy();
+  task.reminderPolicy.presentation = task.reminderPolicy.presentation || {};
+  const previousAssetId = task.reminderPolicy.presentation.voiceAssetId;
+
+  const clearRequested = input.voiceAssetId === null;
+  const nextAssetId = clearRequested ? undefined : String(input.voiceAssetId);
+
+  if (nextAssetId && previousAssetId && String(previousAssetId) === nextAssetId) {
+    return;
+  }
+
+  if (clearRequested) {
+    task.reminderPolicy.presentation.voiceAssetId = undefined;
+    if (previousAssetId) {
+      await mediaService
+        .deleteFile(String(previousAssetId), actor, context)
+        .catch(() => {});
+    }
+    await auditService.record({
+      actorUserId: actor.userId,
+      actorRole: actor.role,
+      action: "voice_reminder.detach",
+      targetType: "task",
+      targetId: task._id,
+      result: "success",
+      requestId: context.requestId,
+      ip: context.ip,
+    });
+    return;
+  }
+
+  const asset = await MediaAsset.findById(nextAssetId);
+  if (!asset || asset.status !== "ready") {
+    throw new ApiError(
+      400,
+      "VOICE_ASSET_NOT_FOUND",
+      "That recording does not exist or is not ready yet.",
+    );
+  }
+  if (asset.purpose !== "voice_reminder") {
+    throw new ApiError(
+      400,
+      "WRONG_ASSET_PURPOSE",
+      "That file is not a voice reminder.",
+    );
+  }
+  if (String(asset.ownerUserId) !== String(actor.userId)) {
+    throw new ApiError(
+      400,
+      "NOT_YOUR_RECORDING",
+      "Only the person who recorded it may attach it.",
+    );
+  }
+
+  task.reminderPolicy.presentation.voiceAssetId = asset._id;
+
+  if (task.relationshipId && !asset.relationshipId) {
+    asset.relationshipId = task.relationshipId;
+    await asset.save();
+  }
+
+  if (previousAssetId && String(previousAssetId) !== String(asset._id)) {
+    await mediaService
+      .deleteFile(String(previousAssetId), actor, context)
+      .catch(() => {});
+  }
+
+  await auditService.record({
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "voice_reminder.attach",
+    targetType: "task",
+    targetId: task._id,
+    result: "success",
+    requestId: context.requestId,
+    ip: context.ip,
+    metadata: { assetId: String(asset._id), replaced: Boolean(previousAssetId) },
+  });
+}
+
+/**
  * Creates or refreshes occurrence rows for a task inside the horizon.
  *
  * Uses one bulk upsert keyed on (taskId, scheduledStartAt), which the unique
@@ -180,6 +276,11 @@ async function createTask(input, actor, context) {
     requireCompletionImage: input.requireCompletionImage,
     state: "active",
   });
+
+  if (input.voiceAssetId !== undefined) {
+    await applyVoiceReminder(task, input, actor, context);
+    await task.save();
+  }
 
   const created = await materialiseOccurrences(task);
 
@@ -257,6 +358,8 @@ async function updateTask(taskId, input, actor, context) {
     },
   );
 
+  const previousVoiceAssetId = task.reminderPolicy?.presentation?.voiceAssetId;
+
   const previousStartMinute = task.schedule.startMinute;
   task.title = input.title;
   task.description = input.description;
@@ -268,6 +371,12 @@ async function updateTask(taskId, input, actor, context) {
   };
   task.requireCompletionImage = input.requireCompletionImage;
   task.reminderPolicy = defaultReminderPolicy(input.reminderPolicy);
+  task.reminderPolicy.presentation = task.reminderPolicy.presentation || {};
+  // Editing a task must not silently drop the saved recording.
+  task.reminderPolicy.presentation.voiceAssetId = previousVoiceAssetId || undefined;
+  if (input.voiceAssetId !== undefined) {
+    await applyVoiceReminder(task, input, actor, context);
+  }
   task.revision += 1;
   await task.save();
 

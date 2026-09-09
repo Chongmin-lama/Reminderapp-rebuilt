@@ -10,9 +10,13 @@ import {
   PrimaryCard,
   PrimaryHeader,
 } from "@/components/primary/primary-ui";
+import VoiceRecorderInline, {
+  type PendingVoiceRecording,
+} from "@/components/primary/voice-recorder-inline";
 import { ChoiceChip } from "@/components/secondary-ui";
 import { listConnections } from "@/services/api/care-connections";
 import { ApiClientError } from "@/services/api/client";
+import { uploadFile } from "@/services/api/files";
 import { createTask } from "@/services/api/tasks";
 import { useApiResource } from "@/hooks/use-api-resource";
 import type { TaskCategory } from "@/types/api";
@@ -77,6 +81,9 @@ export default function CreateTaskScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [voicePending, setVoicePending] = useState<PendingVoiceRecording | null>(
+    null,
+  );
 
   const people = useMemo(
     () => (data?.connections || []).filter((item) => item.status === "active"),
@@ -125,12 +132,25 @@ export default function CreateTaskScreen() {
               : { frequency: "monthly" as const, interval: 1 };
 
     try {
+      let voiceAssetId: string | undefined;
+      if (voicePending) {
+        const asset = await uploadFile({
+          uri: voicePending.uri,
+          purpose: "voice_reminder",
+          mimeType: "audio/mp4",
+          fileName: "voice-reminder.m4a",
+          durationSeconds: voicePending.seconds,
+        });
+        voiceAssetId = asset.id;
+      }
+
       await createTask({
         assignedToUserId: effectiveAssignee,
         title: title.trim(),
         description: description.trim() || undefined,
         category,
         priority,
+        voiceAssetId,
         schedule: {
           startLocalDate: todayLocalDate(),
           startMinute,
@@ -344,6 +364,12 @@ export default function CreateTaskScreen() {
                 </>
               ) : null}
             </PrimaryCard>
+
+            <VoiceRecorderInline
+              existingId={null}
+              onPendingChange={(pending) => setVoicePending(pending)}
+              onRemovedExistingChange={() => {}}
+            />
 
             {submitError ? (
               <View className="rounded-2xl border border-brand-error/30 bg-brand-error/10 p-4">

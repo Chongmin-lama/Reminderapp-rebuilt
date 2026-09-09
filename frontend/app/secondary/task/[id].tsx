@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system/legacy";
 
 import { AppIcon } from "@/components/app-icon";
 import { EmptyState, ErrorState, LoadingState } from "@/components/data-states";
@@ -20,7 +21,8 @@ import {
   SecondaryPageHeader,
 } from "@/components/secondary-ui";
 import { ApiClientError } from "@/services/api/client";
-import { uploadFile } from "@/services/api/files";
+import { fileAuthHeaders, fileUrl, uploadFile } from "@/services/api/files";
+import { getVoiceReminder } from "@/services/api/voice-reminders";
 import { scheduleLocalSnoozeReminder } from "@/services/device/use-device-registration";
 import {
   completeOccurrence,
@@ -83,6 +85,124 @@ export default function SecondaryTaskDetailScreen() {
     reload,
     setData,
   } = useApiResource<TaskOccurrence | null>(loader);
+
+  // --- Voice reminder state ---
+  const [voiceSource, setVoiceSource] = useState<{
+    uri: string;
+    headers?: Record<string, string>;
+  } | null>(null);
+  const [isVoiceLoading, setIsVoiceLoading] = useState(false);
+  const [isVoicePlaying, setIsVoicePlaying] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
+  const voicePlayerRef = useRef<{
+    play: () => void;
+    pause: () => void;
+    remove: () => void;
+  } | null>(null);
+  const autoPlayedRef = useRef(false);
+
+  useEffect(() => {
+    if (!occurrence) return;
+    let cancelled = false;
+    setIsVoiceLoading(true);
+    setVoiceError("");
+
+    (async () => {
+      try {
+        const { data } = await getVoiceReminder(occurrence.taskId);
+        if (cancelled) return;
+        if (!data.voiceReminder) {
+          setVoiceSource(null);
+          return;
+        }
+        // Download to the cache once, then play the local file. Playing local
+        // audio is far more reliable than streaming a URL with auth headers.
+        const authHeaders = await fileAuthHeaders();
+        const localUri = `${FileSystem.cacheDirectory}voice-task-${occurrence.taskId}.m4a`;
+        const result = await FileSystem.downloadAsync(
+          fileUrl(data.voiceReminder.id),
+          localUri,
+          {
+            headers: authHeaders.authorization
+              ? { authorization: authHeaders.authorization }
+              : {},
+          },
+        );
+        if (cancelled) return;
+        if (result.status >= 400) {
+          setVoiceSource(null);
+          setVoiceError("The voice reminder could not be loaded.");
+          return;
+        }
+        setVoiceSource({ uri: result.uri });
+      } catch {
+        if (!cancelled) {
+          setVoiceSource(null);
+          setVoiceError("The voice reminder could not be loaded.");
+        }
+      } finally {
+        if (!cancelled) setIsVoiceLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      voicePlayerRef.current?.pause();
+      setIsVoicePlaying(false);
+    };
+  }, [occurrence?.id, occurrence?.taskId]);
+
+  async function playVoice() {
+    if (!voiceSource) return;
+    try {
+      const Audio = await import("expo-audio");
+      await Audio.setAudioModeAsync({ playsInSilentMode: true });
+
+      // A finished player will not replay; always start a fresh instance so the
+      // recording can be heard again on later taps.
+      voicePlayerRef.current?.remove();
+      const player = Audio.createAudioPlayer({
+        uri: voiceSource.uri,
+        headers: voiceSource.headers,
+      });
+      player.addListener("playbackStatusUpdate", (status) => {
+        if (status.didJustFinish) setIsVoicePlaying(false);
+      });
+      voicePlayerRef.current = player as unknown as {
+        play: () => void;
+        pause: () => void;
+        remove: () => void;
+      };
+      player.play();
+      setIsVoicePlaying(true);
+      setVoiceError("");
+    } catch {
+      setVoiceError("The voice reminder could not be played.");
+    }
+  }
+
+  function stopVoice() {
+    voicePlayerRef.current?.pause();
+    setIsVoicePlaying(false);
+  }
+
+  // Play the recorded voice automatically when the care receiver opens a task
+  // that has already reached its due time and has not been recorded yet.
+  useEffect(() => {
+    if (
+      !occurrence ||
+      !voiceSource ||
+      autoPlayedRef.current ||
+      occurrence.state === "completed" ||
+      occurrence.state === "unable"
+    ) {
+      return;
+    }
+    const wasDue = new Date(occurrence.dueAt).getTime() <= Date.now();
+    if (!wasDue) return;
+    autoPlayedRef.current = true;
+    playVoice();
+  }, [occurrence?.id, occurrence?.state, voiceSource?.uri]);
 
   const handlePickImage = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -233,6 +353,46 @@ export default function SecondaryTaskDetailScreen() {
                 {occurrence.title}
               </Text>
             </View>
+
+            {isVoiceLoading ? (
+              <View className="mb-5 flex-row items-center gap-2">
+                <ActivityIndicator size="small" color="#687572" />
+                <Text className="text-sm text-[#687572]">
+                  Loading voice reminder…
+                </Text>
+              </View>
+            ) : voiceSource ? (
+              <Pressable
+                onPress={isVoicePlaying ? stopVoice : playVoice}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isVoicePlaying
+                    ? "Stop the voice reminder"
+                    : "Play the voice reminder"
+                }
+                className="mb-5 flex-row items-center gap-3 rounded-2xl border-2 border-brand-primary bg-white p-4 active:opacity-80"
+              >
+                <AppIcon
+                  name={isVoicePlaying ? "pause" : "volume-high"}
+                  size={28}
+                  color="#293681"
+                />
+                <Text className="flex-1 text-base font-semibold text-brand-text">
+                  {isVoicePlaying
+                    ? "Playing voice reminder…"
+                    : "Play voice reminder"}
+                </Text>
+                {isVoicePlaying ? (
+                  <View className="rounded-xl bg-brand-primary/10 px-3 py-1">
+                    <Text className="text-sm font-semibold text-brand-navy">
+                      Live
+                    </Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            ) : voiceError ? (
+              <Text className="mb-5 text-sm text-brand-error">{voiceError}</Text>
+            ) : null}
 
             {alreadyRecorded ? (
               <View className="rounded-2xl border-2 border-brand-success bg-brand-success/10 p-6">

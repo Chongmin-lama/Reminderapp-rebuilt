@@ -300,6 +300,7 @@ export type CreateTaskInput = {
   category?: TaskCategory;
   priority?: "normal" | "high";
   requireCompletionImage?: boolean;
+  voiceAssetId?: string | null;
   schedule: {
     timezone?: string;
     startLocalDate: string;
@@ -326,6 +327,7 @@ export type Task = {
   priority?: "normal" | "high";
   schedule: CreateTaskInput["schedule"];
   requireCompletionImage?: boolean;
+  reminderPolicy?: { presentation?: { voiceAssetId?: string | null } };
   state: "active" | "paused" | "archived";
 };
 

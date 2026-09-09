@@ -190,6 +190,7 @@ function validateCreateTask(body, defaultTimezone) {
       "schedule",
       "requireCompletionImage",
       "reminderPolicy",
+      "voiceAssetId",
     ]),
     errors,
   );
@@ -294,6 +295,19 @@ function validateCreateTask(body, defaultTimezone) {
     );
   }
 
+  // Optional voice reminder recorded during task creation. `null` is allowed as
+  // an explicit "clear the recording" for edits; `undefined` means "leave it".
+  let voiceAssetId;
+  if (body.voiceAssetId !== undefined) {
+    if (body.voiceAssetId === null) {
+      voiceAssetId = null;
+    } else {
+      voiceAssetId = validateObjectId(body.voiceAssetId, "voiceAssetId", errors, {
+        required: false,
+      });
+    }
+  }
+
   throwIfErrors(errors);
 
   return {
@@ -305,6 +319,7 @@ function validateCreateTask(body, defaultTimezone) {
     schedule,
     requireCompletionImage: body.requireCompletionImage ?? false,
     reminderPolicy: body.reminderPolicy,
+    voiceAssetId,
   };
 }
 

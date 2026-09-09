@@ -10,8 +10,12 @@ import {
   PrimaryCard,
   PrimaryHeader,
 } from "@/components/primary/primary-ui";
+import VoiceRecorderInline, {
+  type PendingVoiceRecording,
+} from "@/components/primary/voice-recorder-inline";
 import { ChoiceChip } from "@/components/secondary-ui";
 import { ApiClientError } from "@/services/api/client";
+import { uploadFile } from "@/services/api/files";
 import { getTask, updateTask } from "@/services/api/tasks";
 import { useApiResource } from "@/hooks/use-api-resource";
 import type { TaskCategory } from "@/types/api";
@@ -54,6 +58,11 @@ export default function EditTaskScreen() {
   const [dueWithin, setDueWithin] = useState("60");
   const [repeat, setRepeat] = useState("daily");
   const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [existingVoiceId, setExistingVoiceId] = useState<string | null>(null);
+  const [voicePending, setVoicePending] = useState<PendingVoiceRecording | null>(
+    null,
+  );
+  const [removedExisting, setRemovedExisting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
@@ -67,6 +76,7 @@ export default function EditTaskScreen() {
     setDueWithin(String(task.schedule.dueOffsetMinutes ?? 60));
     setRepeat(task.schedule.recurrence?.frequency || "none");
     setWeekdays(task.schedule.recurrence?.weekdays || [1, 2, 3, 4, 5]);
+    setExistingVoiceId(task.reminderPolicy?.presentation?.voiceAssetId ?? null);
   }, [task]);
 
   const toggleWeekday = (day: number) => {
@@ -96,6 +106,20 @@ export default function EditTaskScreen() {
               ? { frequency: "weekly" as const, interval: 1, weekdays }
               : { frequency: "monthly" as const, interval: 1 };
     try {
+      let voiceAssetId: string | null | undefined;
+      if (voicePending) {
+        const asset = await uploadFile({
+          uri: voicePending.uri,
+          purpose: "voice_reminder",
+          mimeType: "audio/mp4",
+          fileName: "voice-reminder.m4a",
+          durationSeconds: voicePending.seconds,
+        });
+        voiceAssetId = asset.id;
+      } else if (removedExisting) {
+        voiceAssetId = null;
+      }
+
       await updateTask(task.id, {
         assignedToUserId: task.assignedToUserId,
         title: title.trim(),
@@ -103,6 +127,7 @@ export default function EditTaskScreen() {
         category,
         priority,
         requireCompletionImage: task.requireCompletionImage,
+        voiceAssetId,
         schedule: {
           timezone: task.schedule.timezone,
           startLocalDate: task.schedule.startLocalDate,
@@ -248,6 +273,12 @@ export default function EditTaskScreen() {
                 </>
               ) : null}
             </PrimaryCard>
+            <VoiceRecorderInline
+              existingId={existingVoiceId && !removedExisting ? existingVoiceId : null}
+              onPendingChange={(pending) => setVoicePending(pending)}
+              onRemovedExistingChange={setRemovedExisting}
+            />
+
             {saveError ? (
               <Text className="mb-3 rounded-xl bg-red-50 p-3 font-semibold text-brand-error">
                 {saveError}

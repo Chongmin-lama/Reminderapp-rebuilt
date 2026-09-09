@@ -219,7 +219,23 @@ async function materialiseOccurrences(
   const end =
     toLocalDate || recurrence.addLocalDays(start, MATERIALISATION_HORIZON_DAYS);
 
-  const planned = recurrence.buildOccurrences(task, {
+  // Safety net for one-time tasks: a client that computed the calendar date
+  // wrongly (e.g. UTC instead of the user's timezone) can stamp a startLocalDate
+  // that is already in the past. expandLocalDates drops such dates entirely, so
+  // the task would silently vanish from every dashboard. Anchor it to today's
+  // date in the task's own timezone instead. Repeating tasks already step from
+  // their anchor and are unaffected; a genuinely future date is untouched.
+  const schedule = task.schedule.recurrence?.frequency === "none"
+    ? {
+        ...task.schedule,
+        ...(task.schedule.startLocalDate < start
+          ? { startLocalDate: start }
+          : {}),
+      }
+    : task.schedule;
+  const taskForRun = schedule === task.schedule ? task : { ...task, schedule };
+
+  const planned = recurrence.buildOccurrences(taskForRun, {
     fromLocalDate: start,
     toLocalDate: end,
   });

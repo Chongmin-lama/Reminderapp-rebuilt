@@ -39,7 +39,7 @@ function defaultReminderPolicy(input) {
       ],
       presentation: { vibrate: true },
       snooze: { enabled: true, maxCount: 3 },
-      missedAlert: { enabled: true, delayMinutes: 30 },
+      missedAlert: { enabled: true, delayMinutes: 0 },
     }
   );
 }

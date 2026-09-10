@@ -288,12 +288,13 @@ async function detectMissedCheckIns({ now = new Date(), limit = 200 } = {}) {
 /* ------------------------------------------------------------------------- */
 
 /**
- * Marks task occurrences missed once they are past due plus the caregiver's
- * configured grace period.
+ * Marks task occurrences missed as soon as they are past due.
  *
- * A snoozed occurrence is still evaluated: snoozing moves the reminder, not the
- * deadline. Otherwise "snooze" would be a way to silently avoid accountability,
- * which is the exact failure the report identifies in existing apps.
+ * There is no grace period: a task due at 11:03 is marked missed and the
+ * caregiver is alerted on the next scheduler pass. A snoozed occurrence is
+ * still evaluated: snoozing moves the reminder, not the deadline. Otherwise
+ * "snooze" would be a way to silently avoid accountability, which is the exact
+ * failure the report identifies in existing apps.
  */
 async function detectMissedTasks({ now = new Date(), limit = 300 } = {}) {
   const candidates = await TaskOccurrence.find({
@@ -311,12 +312,6 @@ async function detectMissedTasks({ now = new Date(), limit = 300 } = {}) {
       "title category reminderPolicy assignedToUserId",
     );
     if (!task) continue;
-
-    const graceMinutes = task.reminderPolicy?.missedAlert?.delayMinutes ?? 30;
-    const missedAfter = new Date(
-      occurrence.dueAt.getTime() + graceMinutes * 60 * 1000,
-    );
-    if (now < missedAfter) continue;
 
     const updated = await TaskOccurrence.findOneAndUpdate(
       { _id: occurrence._id, state: "scheduled" },

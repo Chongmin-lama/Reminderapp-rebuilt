@@ -39,7 +39,7 @@ const questions: {
     icon: "alert-circle-outline",
     question: "When will I receive a missed-task alert?",
     answer:
-      "You receive an alert after the task's due time and the missed-task delay you selected. You can change alerts in Notification settings.",
+      "You receive an alert as soon as the task's due time passes without it being completed. You can change alerts in Notification settings.",
   },
   {
     id: "password",

@@ -46,7 +46,7 @@ const reminderPolicySchema = new mongoose.Schema(
     },
     missedAlert: {
       enabled: { type: Boolean, default: true },
-      delayMinutes: { type: Number, default: 30, min: 0 },
+      delayMinutes: { type: Number, default: 0, min: 0 },
     },
   },
   { _id: false }

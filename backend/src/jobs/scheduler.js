@@ -41,7 +41,7 @@ const JOBS = [
   },
   {
     name: "detect-missed-tasks",
-    everyTicks: 5,
+    everyTicks: 1,
     run: () => monitoring.detectMissedTasks(),
   },
   {

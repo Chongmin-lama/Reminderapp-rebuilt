@@ -4,7 +4,7 @@ Node.js, Express 5, Mongoose, and MongoDB backend for the CareCheck mobile app.
 
 ## Start locally
 
-MongoDB must be running first. From `D:\Sem-6\fyp`:
+MongoDB must be running first.
 
 ```powershell
 docker compose -f backend/database/docker-compose.yml up -d
@@ -56,38 +56,3 @@ List query parameters are `page`, `limit`, `q`, `role`, `status`, `sortBy`,
 The optional `version` field on `PATCH` enables optimistic-concurrency checks.
 Role, status, password hashes, creator ownership, and deletion metadata cannot be
 changed through the generic update route.
-
-## Current security boundary
-
-This is the first local backend slice. User CRUD is fail-closed unless
-`ENABLE_LOCAL_USER_CRUD=true`, and that flag is rejected in production. The
-default host is `127.0.0.1`, so the unauthenticated development API is not
-exposed to the LAN. JWT authentication, role checks, and ownership middleware
-are the next security layer.
-
-Secondary creation is intentionally not a plain User insert. The next
-user-management endpoint will authenticate the Primary and create the Secondary
-User, `careRelationship`, and `checkInSchedule` as one recoverable workflow.
-
-`DELETE` starts the soft-deletion lifecycle, revokes sessions, devices and care
-relationships, archives relationship tasks, cancels pending occurrences, and
-disables affected schedules. Physical data/file purging remains a later
-retention job and is scheduled with `purgeAt`.
-
-## Tests
-
-From `D:\Sem-6\fyp`:
-
-```powershell
-npm.cmd --prefix backend test
-npm.cmd --prefix backend run test:integration
-npm.cmd --prefix backend run test:all
-```
-
-The integration test creates a uniquely named temporary MongoDB database,
-exercises the full CRUD lifecycle, verifies password hashing, then deletes only
-that temporary database.
-
-`db:audit-users` is read-only. It checks existing User documents against the
-current role, identifier, timezone, status, and date-of-birth rules without
-printing personal information.

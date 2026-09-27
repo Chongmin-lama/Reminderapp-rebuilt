@@ -96,6 +96,9 @@ export async function requestJson<T>(
       // the local session immediately so RoleGuard returns the user to login
       // instead of leaving them on a screen that can only show an error.
       if (response.status === 401 && authenticated) {
+        console.warn(
+          `[auth] 401 from ${path} (code=${apiError?.error?.code})`,
+        );
         await handleUnauthorized?.();
       }
       throw new ApiClientError({

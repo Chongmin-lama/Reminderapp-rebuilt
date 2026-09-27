@@ -90,7 +90,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessTokenExpiresAtMs(null);
   }, []);
 
+  // A single 401 from one endpoint is not proof the session is dead: on web,
+  // an early authenticated call can 401 right after a successful login even
+  // though the token is valid. Re-validate with GET /auth/me before ending the
+  // session, so only genuinely invalid tokens expire. The revalidation itself
+  // 401s back here, so a flag stops it from recursing.
+  let revalidating = false;
   const expireSession = useCallback(async () => {
+    const token = await getAccessToken();
+    if (token && !revalidating) {
+      revalidating = true;
+      try {
+        await fetchCurrentUser();
+        console.warn("[auth] 401 was spurious - session kept");
+        return;
+      } catch (error) {
+        if (!(error instanceof ApiClientError) || error.status !== 401) {
+          return;
+        }
+      } finally {
+        revalidating = false;
+      }
+    }
+    console.warn("[auth] expireSession: session genuinely invalid");
     await endLocalSession();
     setSessionExpired(true);
   }, [endLocalSession]);

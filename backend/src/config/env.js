@@ -112,12 +112,23 @@ module.exports = Object.freeze({
     min: 1,
     max: 1440,
   }),
-  // Comma-separated list of browser origins permitted during development.
-  // Empty in production unless explicitly configured.
-  allowedOrigins: (process.env.ALLOWED_ORIGINS || "")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean),
+  // Comma-separated list of browser origins permitted to call the API. The
+  // Expo web dev server (http://localhost:8081/8082) is allowed automatically
+  // outside production; anything else must be listed explicitly.
+  allowedOrigins: (() => {
+    const configured = (process.env.ALLOWED_ORIGINS || "")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean);
+    if (process.env.NODE_ENV === "production") return configured;
+    return [
+      "http://localhost:8081",
+      "http://127.0.0.1:8081",
+      "http://localhost:8082",
+      "http://127.0.0.1:8082",
+      ...configured,
+    ];
+  })(),
   // --- file storage ---
   // "local" writes to backend/uploads during development; "s3" is the AWS
   // target and is selected by configuration alone.
